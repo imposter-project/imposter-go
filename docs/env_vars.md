@@ -81,7 +81,7 @@ See [passthrough.md](./passthrough.md) for details on the feature.
 
 | Variable | Purpose | Default Value | Example |
 |----------|---------|---------------|---------|
-| `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR` | Default validation behavior | Context-dependent | `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR=fail` |
+| `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR` | Default validation behaviour when not explicitly configured (applies to OpenAPI requests/responses and SOAP requests) | `ignore` | `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR=fail` |
 | `IMPOSTER_OPENAPI_ALLOW_FILE_REFS` | Allow OpenAPI `$ref` to resolve local file references (relative to the spec file). | `true` | `IMPOSTER_OPENAPI_ALLOW_FILE_REFS=false` |
 | `IMPOSTER_OPENAPI_ALLOW_REMOTE_REFS` | Allow OpenAPI `$ref` to resolve remote (http/https) references. | `false` | `IMPOSTER_OPENAPI_ALLOW_REMOTE_REFS=true` |
 

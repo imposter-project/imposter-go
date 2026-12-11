@@ -1,4 +1,4 @@
-<xs:schema elementFormDefault="unqualified" targetNamespace="urn:com:example:petstore" version="1.0"
+<xs:schema elementFormDefault="qualified" targetNamespace="urn:com:example:petstore" version="1.0"
            xmlns:tns="urn:com:example:petstore"
            xmlns:xs="http://www.w3.org/2001/XMLSchema">
 

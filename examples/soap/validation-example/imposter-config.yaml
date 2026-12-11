@@ -1,0 +1,26 @@
+plugin: soap
+wsdlFile: petstore.wsdl
+
+# Validate incoming requests against the WSDL schema.
+#   fail   - reject invalid requests with a SOAP fault (HTTP 400)
+#   log    - log validation errors but still serve the request
+#   ignore - do not validate (default when unset)
+validation:
+  request: fail
+
+resources:
+  - path: "/pets/"
+    operation: getPetById
+    response:
+      content: |
+        <?xml version="1.0" encoding="UTF-8"?>
+        <env:Envelope xmlns:env="http://www.w3.org/2001/12/soap-envelope">
+            <env:Header/>
+            <env:Body>
+                <getPetByIdResponse xmlns="urn:com:example:petstore">
+                    <id>3</id>
+                    <name>Custom pet name</name>
+                </getPetByIdResponse>
+            </env:Body>
+        </env:Envelope>
+      statusCode: 200
