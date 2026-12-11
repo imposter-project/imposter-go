@@ -87,9 +87,10 @@
                 "validation": { "$ref": "shared-definitions.json#/definitions/validation" }
             },
             "if": {
-                "plugin": {
-                    "type": { "const": "openapi" }
-                }
+                "properties": {
+                    "plugin": { "const": "openapi" }
+                },
+                "required": ["plugin"]
             },
             "then": {
                 "required": ["specFile"]
