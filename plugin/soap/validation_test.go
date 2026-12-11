@@ -1,6 +1,7 @@
 package soap
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/imposter-project/imposter-go/internal/exchange"
 	"github.com/imposter-project/imposter-go/internal/response"
 	"github.com/imposter-project/imposter-go/internal/store"
+	"github.com/imposter-project/imposter-go/pkg/logger"
 	wsdlparser "github.com/outofcoffee/go-wsdl-parser"
 )
 
@@ -128,6 +130,54 @@ func TestRequestValidator_SkipsUndeclaredElement(t *testing.T) {
 	}
 }
 
+// TestRequestValidator_FailsOpenOnUnparseableBody checks that a body which is
+// not well-formed XML produces no validation errors. Envelope structure is the
+// parser's concern, so validation fails open rather than rejecting on an
+// incomplete assessment.
+func TestRequestValidator_FailsOpenOnUnparseableBody(t *testing.T) {
+	v := newTestValidator(t, "testdata/validation-qualified/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	if messages := v.validate([]byte("<<<not valid xml>>>")); len(messages) != 0 {
+		t.Errorf("expected an unparseable body to fail open, got errors: %v", messages)
+	}
+}
+
+// TestRequestValidator_FailsOpenWhenBodyIsMissing checks that a well-formed
+// document with no SOAP Body is not rejected by validation; envelope structure
+// is handled elsewhere, so validation fails open.
+func TestRequestValidator_FailsOpenWhenBodyIsMissing(t *testing.T) {
+	v := newTestValidator(t, "testdata/validation-qualified/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	body := `<?xml version="1.0" encoding="UTF-8"?><notAnEnvelope/>`
+	if messages := v.validate([]byte(body)); len(messages) != 0 {
+		t.Errorf("expected a body with no SOAP Body to fail open, got errors: %v", messages)
+	}
+}
+
+// TestRequestValidator_DisabledWhenSchemaCannotCompile checks that a WSDL whose
+// schema cannot be compiled disables validation rather than stopping the mock.
+// The fixture's request element references a type from an undeclared namespace,
+// so the schema fails to load; validation must fail open and serve requests.
+func TestRequestValidator_DisabledWhenSchemaCannotCompile(t *testing.T) {
+	if v := newTestValidator(t, "testdata/validation-uncompilable/service.wsdl", "fail"); v != nil {
+		t.Error("expected no validator when the WSDL schema cannot be compiled")
+	}
+}
+
+func TestFormatValidationFaultMessage(t *testing.T) {
+	if got := formatValidationFaultMessage(nil); got != "Request validation failed" {
+		t.Errorf("expected the generic message when there are no errors, got: %q", got)
+	}
+	got := formatValidationFaultMessage([]string{"first problem", "second problem"})
+	if want := "Request validation failed: first problem; second problem"; got != want {
+		t.Errorf("formatValidationFaultMessage() = %q, want %q", got, want)
+	}
+}
+
 func TestRequestValidator_DisabledWhenNotEnabled(t *testing.T) {
 	if v := newTestValidator(t, "testdata/validation-qualified/service.wsdl", ""); v != nil {
 		t.Error("expected no validator when validation is not configured")
@@ -157,6 +207,35 @@ func TestResponseValidationUnsupported(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWarnIfResponseValidationConfigured(t *testing.T) {
+	var logOutput bytes.Buffer
+	originalOutput, originalError := logger.GetSinks()
+	logger.SetOutputSink(&logOutput)
+	logger.SetErrorSink(&logOutput)
+	defer func() {
+		logger.SetOutputSink(originalOutput)
+		logger.SetErrorSink(originalError)
+	}()
+
+	t.Run("warns when response validation is configured", func(t *testing.T) {
+		logOutput.Reset()
+		cfg := &config.Config{Plugin: "soap", Validation: &config.ValidationConfig{Request: "fail", Response: "fail"}}
+		warnIfResponseValidationConfigured(cfg)
+		if !strings.Contains(logOutput.String(), "validation.response") {
+			t.Errorf("expected a warning about validation.response, got: %q", logOutput.String())
+		}
+	})
+
+	t.Run("stays quiet when response validation is not configured", func(t *testing.T) {
+		logOutput.Reset()
+		cfg := &config.Config{Plugin: "soap", Validation: &config.ValidationConfig{Request: "fail"}}
+		warnIfResponseValidationConfigured(cfg)
+		if strings.Contains(logOutput.String(), "validation.response") {
+			t.Errorf("expected no warning, got: %q", logOutput.String())
+		}
+	})
 }
 
 func TestRequestValidator_Wsdl11ExtractionArtefactsAreCleaned(t *testing.T) {
@@ -300,10 +379,23 @@ func TestSOAPHandler_ValidationLogContinuesOnInvalidRequest(t *testing.T) {
 	handler := newValidationTestHandler(t, "log")
 	body := soap12Envelope(`
         <pet:getPetByIdRequest xmlns:pet="` + testPetstoreNS + `"/>`)
+
+	var logOutput bytes.Buffer
+	originalOutput, originalError := logger.GetSinks()
+	logger.SetOutputSink(&logOutput)
+	logger.SetErrorSink(&logOutput)
+	defer func() {
+		logger.SetOutputSink(originalOutput)
+		logger.SetErrorSink(originalError)
+	}()
+
 	rs := runSOAPRequest(t, handler, body)
 
 	if rs.StatusCode == http.StatusBadRequest && strings.Contains(string(rs.Body), "Request validation failed") {
 		t.Errorf("log behaviour should not reject the request, got fault: %s", string(rs.Body))
+	}
+	if !strings.Contains(logOutput.String(), "SOAP request validation failed") {
+		t.Errorf("expected the validation error to be logged, got: %q", logOutput.String())
 	}
 }
 
