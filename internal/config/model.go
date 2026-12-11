@@ -471,9 +471,12 @@ type Config struct {
 	WSDLFile string `yaml:"wsdlFile,omitempty"`
 
 	// OpenAPI-specific fields
-	SpecFile        string            `yaml:"specFile,omitempty"`
-	StripServerPath bool              `yaml:"stripServerPath,omitempty"`
-	Validation      *ValidationConfig `yaml:"validation,omitempty"`
+	SpecFile        string `yaml:"specFile,omitempty"`
+	StripServerPath bool   `yaml:"stripServerPath,omitempty"`
+
+	// Validation configures request and response validation. It is used by the
+	// OpenAPI plugin (requests and responses) and by the SOAP plugin (requests).
+	Validation *ValidationConfig `yaml:"validation,omitempty"`
 
 	// Plugin-specific configuration block (deferred unmarshaling)
 	PluginConfig yaml.Node `yaml:"config,omitempty"`

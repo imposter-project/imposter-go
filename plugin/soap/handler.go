@@ -275,6 +275,26 @@ func (h *PluginHandler) HandleRequest(exch *exchange.Exchange, respProc response
 		return
 	}
 
+	// Validate the request body against the WSDL schema when enabled. This runs
+	// before the pipeline so a malformed request is rejected with a SOAP fault
+	// rather than being served a (possibly generated) response. The validator
+	// itself decides whether a given request shape is assessable against the
+	// schema, so no operation-style check is needed here.
+	if h.validator != nil {
+		if messages := h.validator.validate(exch.Request.Body); len(messages) > 0 {
+			switch h.config.Validation.GetRequestBehaviour() {
+			case config.ValidationBehaviourFail:
+				logger.Warnf("SOAP request validation failed for operation %s: %s", op.Name, strings.Join(messages, "; "))
+				h.failWithSOAPFault(bodyHolder.GetSOAPVersion(), bodyHolder.EnvNamespace, responseState,
+					formatValidationFaultMessage(messages), http.StatusBadRequest)
+				responseState.Handled = true
+				return
+			case config.ValidationBehaviourLog:
+				logger.Warnf("SOAP request validation failed for operation %s, continuing: %s", op.Name, strings.Join(messages, "; "))
+			}
+		}
+	}
+
 	// Build SOAP-specific hooks that close over bodyHolder, op, and soapAction
 	hooks := &pipeline.ProtocolHooks{
 		CalculateScore: func(exch *exchange.Exchange, reqMatcher *config.RequestMatcher,
