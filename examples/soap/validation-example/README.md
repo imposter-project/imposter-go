@@ -195,10 +195,15 @@ Expected response (HTTP 400):
 
 ## Notes
 
-- Validation only applies to body elements that the WSDL schema declares as
-  global elements. Operations whose request shape has no declared element (for
-  example RPC/literal wrappers) are skipped rather than rejected, so enabling
-  validation cannot cause false rejections.
+- Document/literal requests are validated against the global element the WSDL
+  declares for them. RPC/literal requests are also validated: the plugin
+  synthesises a schema declaring the operation-named wrapper element and its
+  message parts (per the WSDL 1.1 RPC wire format), since the WSDL itself does
+  not declare that wrapper. RPC operations using encoded bodies (SOAP
+  encoding) are not validated, as encoding is outside XSD.
+- Any request shape with no declared element to validate against (for example
+  a body naming an unknown operation) is skipped rather than rejected, so
+  enabling validation cannot cause false rejections.
 - For requests to validate, child elements must be namespace-qualified when the
   schema uses `elementFormDefault="qualified"` (as this example does). Requests
   that rely on the default (unqualified) form will be rejected.

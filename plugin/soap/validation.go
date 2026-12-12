@@ -58,7 +58,8 @@ func warnIfResponseValidationConfigured(cfg *config.Config) {
 }
 
 // newRequestValidator compiles the validation schema from the XSD schemas the
-// WSDL parser extracted. It returns nil when request validation is not enabled,
+// WSDL parser extracted, plus a synthetic request wrapper schema for each
+// RPC-style operation. It returns nil when request validation is not enabled,
 // or when the schema cannot be compiled — in the latter case a warning is
 // logged and validation is left disabled, so an optional feature can never stop
 // the mock from serving requests.
@@ -68,93 +69,120 @@ func newRequestValidator(cfg *config.Config, parser wsdlparser.WSDLParser) *requ
 	}
 
 	schemaSystem := parser.GetSchemaSystem()
-	schemas := (*schemaSystem).GetSchemas()
 
 	// Collect the WSDL's own schemas, excluding the base XSD datatypes (which
-	// the validator provides built-in).
-	var paths []string
-	for _, s := range schemas {
+	// the validator provides built-in), keyed by file name so they can be
+	// re-staged alongside the synthetic wrapper schemas. The parser may
+	// register several logical schemas against the same extracted file (it
+	// deduplicates schemas by content), so an already-collected name is
+	// skipped: re-staging it would duplicate its element declarations.
+	schemas := make(map[string][]byte)
+	for _, s := range (*schemaSystem).GetSchemas() {
 		if s.TargetNamespace == xmlSchemaNamespace {
 			continue
 		}
-		paths = append(paths, s.FilePath)
+		name := filepath.Base(s.FilePath)
+		if _, exists := schemas[name]; exists {
+			continue
+		}
+		content, err := os.ReadFile(s.FilePath)
+		if err != nil {
+			logger.Warnf("SOAP request validation is enabled but the schema %s could not be read: %v; validation disabled", s.FilePath, err)
+			return nil
+		}
+		schemas[name] = content
 	}
-	if len(paths) == 0 {
+	if len(schemas) == 0 {
 		logger.Warnf("SOAP request validation is enabled but the WSDL defines no XSD schemas; validation disabled")
 		return nil
 	}
 
-	schema, err := compileValidationSchema(paths)
+	wrappers := buildRPCWrapperSchemas(parser, schemas)
+
+	schema, err := compileValidationSchema(schemas, wrappers)
 	if err != nil {
 		logger.Warnf("SOAP request validation is enabled but the WSDL schemas failed to compile: %v; validation disabled", err)
 		return nil
 	}
 
-	logger.Debugf("SOAP request validation enabled (%d schema file(s) compiled)", len(paths))
+	logger.Debugf("SOAP request validation enabled (%d schema file(s) compiled, %d RPC wrapper(s) synthesised)",
+		len(schemas), len(wrappers))
 	return &requestValidator{schema: schema}
 }
 
-// compileValidationSchema assembles the WSDL's schemas into a single validation
-// schema. Element declarations are resolved by QName at validation time, so one
-// assembled schema covers every operation's request element.
+// compileValidationSchema assembles the WSDL's schemas — plus any synthetic
+// request wrapper schemas — into a single validation schema. Element
+// declarations are resolved by QName at validation time, so one assembled
+// schema covers every operation's request element.
 //
-// The extracted schemas are first loaded as they are. If that fails, they are
-// cleaned and retried: the WSDL parser's extraction can introduce artefacts that
-// strict XSD rejects — notably a name attribute inherited from the WSDL's
-// <definitions> element, and imports of a schema's own target namespace — none of
-// which change the schemas' meaning. Cleaning is therefore a safe fallback.
-func compileValidationSchema(paths []string) (*xsd.Schema, error) {
-	if schema, err := xsd.LoadFiles(paths, xsd.Options{}); err == nil {
+// The schemas are first staged into a temporary directory and loaded as they
+// are. If that fails, they are cleaned and the load retried: the WSDL parser's
+// extraction can introduce artefacts that strict XSD rejects — notably a name
+// attribute inherited from the WSDL's <definitions> element, and imports of a
+// schema's own target namespace — none of which change the schemas' meaning.
+// Cleaning is therefore a safe fallback.
+func compileValidationSchema(schemas, wrappers map[string][]byte) (*xsd.Schema, error) {
+	schema, err := loadStagedSchemas(schemas, wrappers, false)
+	if err == nil {
 		return schema, nil
-	} else {
-		logger.Debugf("SOAP request validation: schemas did not load as extracted (%v); retrying with cleaned copies", err)
 	}
-
-	cleaned, err := writeCleanedSchemas(paths)
-	if err != nil {
-		return nil, err
-	}
-	// The validator reads every document eagerly while assembling, so the
-	// temporary copies are not needed once loading succeeds.
-	defer os.RemoveAll(filepath.Dir(cleaned[0]))
-
-	schema, err := xsd.LoadFiles(cleaned, xsd.Options{})
-	if err != nil {
-		return nil, err
-	}
-	return schema, nil
+	logger.Debugf("SOAP request validation: schemas did not load as extracted (%v); retrying with cleaned copies", err)
+	return loadStagedSchemas(schemas, wrappers, true)
 }
 
-// writeCleanedSchemas writes a cleaned copy of each schema into a fresh
-// temporary directory, preserving the original file names so that any relative
-// imports between them continue to resolve. It returns the paths of the cleaned
-// copies.
-func writeCleanedSchemas(paths []string) ([]string, error) {
+// loadStagedSchemas copies the schemas, and any synthetic wrapper schemas,
+// into a fresh temporary directory — preserving the file names so that any
+// relative imports between them continue to resolve — and compiles the copies.
+// When clean is set each document is passed through cleanSchemaDocument first.
+// The validator reads every document eagerly while assembling, so the
+// temporary directory is removed once loading has completed.
+func loadStagedSchemas(schemas, wrappers map[string][]byte, clean bool) (*xsd.Schema, error) {
 	dir, err := os.MkdirTemp("", "imposter-soap-xsd-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temporary schema directory: %w", err)
 	}
 
-	cleaned := make([]string, 0, len(paths))
-	for _, p := range paths {
-		content, err := os.ReadFile(p)
-		if err != nil {
-			os.RemoveAll(dir)
-			return nil, fmt.Errorf("failed to read schema %s: %w", p, err)
-		}
-		cleanedContent, err := cleanSchemaDocument(content)
-		if err != nil {
-			os.RemoveAll(dir)
-			return nil, fmt.Errorf("failed to clean schema %s: %w", p, err)
-		}
-		out := filepath.Join(dir, filepath.Base(p))
-		if err := os.WriteFile(out, cleanedContent, 0644); err != nil {
-			os.RemoveAll(dir)
-			return nil, fmt.Errorf("failed to write cleaned schema %s: %w", out, err)
-		}
-		cleaned = append(cleaned, out)
+	staged, err := stageSchemas(dir, schemas, wrappers, clean)
+	if err != nil {
+		os.RemoveAll(dir)
+		return nil, err
 	}
-	return cleaned, nil
+	defer os.RemoveAll(dir)
+
+	return xsd.LoadFiles(staged, xsd.Options{})
+}
+
+// stageSchemas writes each schema and wrapper into dir, optionally cleaning it
+// first, and returns the staged paths.
+func stageSchemas(dir string, schemas, wrappers map[string][]byte, clean bool) ([]string, error) {
+	staged := make([]string, 0, len(schemas)+len(wrappers))
+	write := func(name string, content []byte) error {
+		if clean {
+			cleaned, err := cleanSchemaDocument(content)
+			if err != nil {
+				return fmt.Errorf("failed to clean schema %s: %w", name, err)
+			}
+			content = cleaned
+		}
+		out := filepath.Join(dir, name)
+		if err := os.WriteFile(out, content, 0644); err != nil {
+			return fmt.Errorf("failed to write schema %s: %w", out, err)
+		}
+		staged = append(staged, out)
+		return nil
+	}
+
+	for name, content := range schemas {
+		if err := write(name, content); err != nil {
+			return nil, err
+		}
+	}
+	for name, content := range wrappers {
+		if err := write(name, content); err != nil {
+			return nil, err
+		}
+	}
+	return staged, nil
 }
 
 // cleanSchemaDocument removes artefacts that the WSDL parser's schema extraction
@@ -236,11 +264,12 @@ func attributeValue(attrs []xmlquery.Attr, local string) string {
 //
 // Only element children that the schema declares as global elements are
 // validated. This covers document/literal operations, whose request element is
-// declared in the WSDL, and naturally skips request shapes that have no declared
-// element to validate against — notably RPC/literal, whose body carries an
-// operation-named wrapper that is not itself a schema element, and composite
-// messages. Skipping those avoids false rejections; validating them would require
-// synthesising wrapper schemas.
+// declared in the WSDL, and RPC/literal operations, whose request wrapper is
+// declared by a schema synthesised at startup (see buildRPCWrapperSchemas).
+// Any request shape with no declared element to validate against — for
+// example a body that matches no operation the WSDL knows — is skipped rather
+// than rejected, since the absence of a declaration reflects a limit of this
+// validation strategy, not a defect in the request.
 func (v *requestValidator) validate(body []byte) []string {
 	tree, err := xdm.ParseString(string(body), xdm.ParseOptions{})
 	if err != nil {

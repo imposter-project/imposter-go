@@ -168,6 +168,166 @@ func TestRequestValidator_DisabledWhenSchemaCannotCompile(t *testing.T) {
 	}
 }
 
+// --- RPC/literal request validation -----------------------------------------
+//
+// For RPC-style operations the validator synthesises a request wrapper schema
+// per operation (see buildRPCWrapperSchemas), so RPC requests are assessed
+// against the WSDL rather than skipped. The negative cases below prove the
+// requests are actually validated, not silently skipped.
+
+func TestRequestValidator_RPCValidRequest(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>3</pet:id>
+        </pet:getPetById>`)
+	if messages := v.validate([]byte(body)); len(messages) != 0 {
+		t.Errorf("expected a valid RPC request to pass, got errors: %v", messages)
+	}
+}
+
+func TestRequestValidator_RPCMissingPart(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	// The input message has a required id part; omit it.
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `"/>`)
+	if messages := v.validate([]byte(body)); len(messages) == 0 {
+		t.Fatal("expected validation errors for a missing RPC message part")
+	}
+}
+
+func TestRequestValidator_RPCBadDatatype(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	// id is xs:int; a non-numeric value must fail.
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>not-a-number</pet:id>
+        </pet:getPetById>`)
+	if messages := v.validate([]byte(body)); len(messages) == 0 {
+		t.Fatal("expected validation errors for a bad RPC datatype")
+	}
+}
+
+func TestRequestValidator_RPCUnexpectedPart(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	// The input message has only the id part; an extra element must fail.
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>3</pet:id>
+            <pet:unexpected/>
+        </pet:getPetById>`)
+	if messages := v.validate([]byte(body)); len(messages) == 0 {
+		t.Fatal("expected validation errors for an unexpected RPC message part")
+	}
+}
+
+// TestRequestValidator_RPCUnknownWrapperSkipped checks that a body naming no
+// known operation is skipped rather than rejected: validation only assesses
+// shapes the schema declares.
+func TestRequestValidator_RPCUnknownWrapperSkipped(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	body := soap12Envelope(`
+        <pet:notAnOperation xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>3</pet:id>
+        </pet:notAnOperation>`)
+	if messages := v.validate([]byte(body)); len(messages) != 0 {
+		t.Errorf("expected an unknown wrapper element to be skipped, got errors: %v", messages)
+	}
+}
+
+func TestRequestValidator_RPCCompositeValidRequest(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc-composite/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	// A multi-part RPC message puts every part directly under the
+	// operation-named wrapper, in the order the parts are declared.
+	body := soap12Envelope(`
+        <pet:findPets xmlns:pet="` + testPetstoreNS + `">
+            <pet:minAge>2</pet:minAge>
+            <pet:species>dog</pet:species>
+        </pet:findPets>`)
+	if messages := v.validate([]byte(body)); len(messages) != 0 {
+		t.Errorf("expected a valid multi-part RPC request to pass, got errors: %v", messages)
+	}
+}
+
+// TestRequestValidator_RPCCompositeRejectsDoubleWrappedRequest checks that an
+// RPC request whose parts are wrapped inside a message-name element is
+// rejected: RPC puts the parts directly under the operation-named wrapper.
+func TestRequestValidator_RPCCompositeRejectsDoubleWrappedRequest(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc-composite/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	body := soap12Envelope(`
+        <pet:findPets xmlns:pet="` + testPetstoreNS + `">
+            <pet:findPetsRequest>
+                <pet:minAge>2</pet:minAge>
+                <pet:species>dog</pet:species>
+            </pet:findPetsRequest>
+        </pet:findPets>`)
+	if messages := v.validate([]byte(body)); len(messages) == 0 {
+		t.Fatal("expected validation errors for a double-wrapped RPC request")
+	}
+}
+
+// TestRequestValidator_RPCElementPartRequest checks a wrapper whose part
+// references a globally declared element: the wire child is the referenced
+// element, not an element named after the part.
+func TestRequestValidator_RPCElementPartRequest(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc-composite/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	valid := soap12Envelope(`
+        <pet:checkPet xmlns:pet="` + testPetstoreNS + `">
+            <pet:petId>3</pet:petId>
+        </pet:checkPet>`)
+	if messages := v.validate([]byte(valid)); len(messages) != 0 {
+		t.Errorf("expected a valid element-part RPC request to pass, got errors: %v", messages)
+	}
+	invalid := soap12Envelope(`
+        <pet:checkPet xmlns:pet="` + testPetstoreNS + `">
+            <pet:idRef>3</pet:idRef>
+        </pet:checkPet>`)
+	if messages := v.validate([]byte(invalid)); len(messages) == 0 {
+		t.Fatal("expected validation errors for a part-name element where a referenced element is required")
+	}
+}
+
+// TestRequestValidator_RPCEncodedBodySkipped checks that an RPC operation
+// bound with an encoded body is not validated: SOAP encoding is outside XSD,
+// so its requests must be served rather than assessed and rejected.
+func TestRequestValidator_RPCEncodedBodySkipped(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11-rpc-encoded/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+	// Shaped like a literal request but deliberately invalid for one: the
+	// operation is encoded, so it must not be assessed at all.
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `"/>`)
+	if messages := v.validate([]byte(body)); len(messages) != 0 {
+		t.Errorf("expected an RPC/encoded request to be skipped, got errors: %v", messages)
+	}
+}
+
 func TestFormatValidationFaultMessage(t *testing.T) {
 	if got := formatValidationFaultMessage(nil); got != "Request validation failed" {
 		t.Errorf("expected the generic message when there are no errors, got: %q", got)
@@ -283,8 +443,16 @@ func TestSoapExamplesAreValidationReady(t *testing.T) {
 
 func newValidationTestHandler(t *testing.T, behaviour string) *PluginHandler {
 	t.Helper()
+	return newValidationTestHandlerWithWSDL(t, behaviour, "testdata/validation-qualified/service.wsdl")
+}
+
+// newValidationTestHandlerWithWSDL builds a handler for the SOAP 1.2 petstore
+// fixture with the given request-validation behaviour ("" disables it), using
+// the WSDL at the given path relative to the plugin directory.
+func newValidationTestHandlerWithWSDL(t *testing.T, behaviour, wsdlRelPath string) *PluginHandler {
+	t.Helper()
 	tempDir := t.TempDir()
-	wsdl, err := os.ReadFile(filepath.Join("testdata", "validation-qualified", "service.wsdl"))
+	wsdl, err := os.ReadFile(wsdlRelPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,5 +575,38 @@ func TestSOAPHandler_NoValidationServesInvalidRequest(t *testing.T) {
 
 	if rs.StatusCode == http.StatusBadRequest && strings.Contains(string(rs.Body), "Request validation failed") {
 		t.Errorf("without validation the request should be served, got fault: %s", string(rs.Body))
+	}
+}
+
+// TestSOAPHandler_ValidationRejectsInvalidRPCRequest checks that an invalid
+// RPC/literal request is rejected with a SOAP fault, proving the synthesised
+// RPC wrapper schema is enforced end to end.
+func TestSOAPHandler_ValidationRejectsInvalidRPCRequest(t *testing.T) {
+	handler := newValidationTestHandlerWithWSDL(t, "fail", "testdata/wsdl1-soap11-rpc/service.wsdl")
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `"/>`)
+	rs := runSOAPRequest(t, handler, body)
+
+	if rs.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected status %d for an invalid RPC request, got %d: %s",
+			http.StatusBadRequest, rs.StatusCode, string(rs.Body))
+	}
+	if !strings.Contains(string(rs.Body), "Request validation failed") {
+		t.Errorf("expected a validation fault, got: %s", string(rs.Body))
+	}
+}
+
+// TestSOAPHandler_ValidationServesValidRPCRequest checks that a valid
+// RPC/literal request is served when validation is enabled in fail mode.
+func TestSOAPHandler_ValidationServesValidRPCRequest(t *testing.T) {
+	handler := newValidationTestHandlerWithWSDL(t, "fail", "testdata/wsdl1-soap11-rpc/service.wsdl")
+	body := soap12Envelope(`
+        <pet:getPetById xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>3</pet:id>
+        </pet:getPetById>`)
+	rs := runSOAPRequest(t, handler, body)
+
+	if rs.StatusCode == http.StatusBadRequest && strings.Contains(string(rs.Body), "Request validation failed") {
+		t.Errorf("expected a valid RPC request to be served, got fault: %s", string(rs.Body))
 	}
 }
