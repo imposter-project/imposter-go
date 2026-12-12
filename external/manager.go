@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 	goplugin "github.com/hashicorp/go-plugin"
 	"github.com/imposter-project/imposter-go/external/shared"
+	"github.com/imposter-project/imposter-go/internal/adapter/mode"
 	"github.com/imposter-project/imposter-go/internal/config"
 	"github.com/imposter-project/imposter-go/internal/fakedata"
 	"github.com/imposter-project/imposter-go/internal/version"
@@ -237,18 +238,41 @@ func StopExternalPlugins() {
 	loaded = nil
 }
 
+// lambdaBundledPluginDir is the directory within the Lambda deployment
+// package where bundled plugins are discovered.
+const lambdaBundledPluginDir = "plugins"
+
 // discoverPlugins finds the directory from which plugins are loaded.
+//
+// Plugins are loaded only when IMPOSTER_EXTERNAL_PLUGINS is true. The
+// feature is deliberately opt-in so that a cold start performs no
+// filesystem access at all when plugins are not enabled, which matters
+// most on AWS Lambda where startup time is billed.
+//
+// The plugin directory is IMPOSTER_PLUGIN_DIR if set. When running as a
+// Lambda function it otherwise defaults to the plugins directory within
+// the deployment package, alongside the bootstrap binary; elsewhere it
+// defaults to ~/.imposter/plugins.
 func discoverPlugins() error {
 	if !feature.Bool(flagExternalPluginsEnabled) {
-		logger.Tracef("external plugins are disabled by environment variable IMPOSTER_EXTERNAL_PLUGINS")
+		logger.Tracef("external plugins are disabled by environment variable %s", flagExternalPluginsEnabled.EnvVar)
+		pluginMap = nil
 		hasPlugins = false
 		return nil
 	}
 
-	var envPluginDir = os.Getenv("IMPOSTER_PLUGIN_DIR")
-	if len(envPluginDir) > 0 {
+	envPluginDir := os.Getenv("IMPOSTER_PLUGIN_DIR")
+	switch {
+	case len(envPluginDir) > 0:
 		pluginDir = path.Clean(envPluginDir)
-	} else {
+	case mode.IsLambda():
+		// plugins may be bundled within the deployment package
+		workDir, err := os.Getwd()
+		if err != nil {
+			return fmt.Errorf("failed to get working directory: %v", err)
+		}
+		pluginDir = filepath.Join(workDir, lambdaBundledPluginDir)
+	default:
 		homeDir, err := os.UserHomeDir()
 		if err != nil {
 			return fmt.Errorf("failed to get user home directory: %v", err)
