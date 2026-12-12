@@ -13,6 +13,9 @@ type PluginHandler struct {
 	config         *config.Config
 	wsdlParser     wsdlparser.WSDLParser
 	imposterConfig *config.ImposterConfig
+	// validator validates request bodies against the WSDL schemas. It is nil
+	// unless request validation is enabled in the configuration.
+	validator *requestValidator
 }
 
 // NewPluginHandler creates a new SOAP handler
@@ -33,10 +36,13 @@ func NewPluginHandler(cfg *config.Config, imposterConfig *config.ImposterConfig)
 		return nil, fmt.Errorf("failed to augment config with WSDL: %w", err)
 	}
 
+	warnIfResponseValidationConfigured(cfg)
+
 	return &PluginHandler{
 		config:         cfg,
 		wsdlParser:     parser,
 		imposterConfig: imposterConfig,
+		validator:      newRequestValidator(cfg, parser),
 	}, nil
 }
 
