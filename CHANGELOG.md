@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.22.1] - 2026-12-13
+### Changed
+- build(deps): bump github.com/aws/aws-lambda-go from 1.54.0 to 1.55.0 in the go-minor-and-patch group
+- build(deps): bump github.com/moby/go-archive from 0.2.0 to 0.3.0
+- build(deps): bump go-minor-and-patch group with 3 updates
+- build(deps): bump golang from 1.26 to 1.27 in /distro/all
+- build(deps): bump golang from 1.26 to 1.27 in /distro/core
+- build(deps): bump golang.org/x/crypto from 0.55.0 to 0.56.0 in the go-minor-and-patch group
+- build(deps): bump google.golang.org/grpc from 1.82.1 to 1.83.1
+- build(deps): bump google.golang.org/grpc from 1.83.1 to 1.83.2
+- build(deps): bump release-tools/since in the github-actions group
+- build(deps): bump the go-minor-and-patch group across 1 directory with 6 updates
+- build(deps): bump the go-minor-and-patch group with 2 updates
+- build(deps): bump the go-minor-and-patch group with 3 updates
+- build(deps): bump the go-minor-and-patch group with 4 updates
+- build(deps): bump the go-minor-and-patch group with 6 updates
+- ci: take Go version from go.mod instead of a fixed pin
+- ci: validate OpenSpec specs
+- docs: add CLA and license
+- docs: add OpenSpec specs for existing capabilities
+- docs: correct DynamoDB table variable in rate limiting guide
+- docs: correct config directory and OIDC signing defaults
+
 ## [5.22.0] - 2026-12-13
 ### Added
 - feat: load external plugins bundled in the Lambda deployment package (#142)
