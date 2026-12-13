@@ -1,0 +1,25 @@
+schema: spec-driven
+skillsScope: project
+
+# Constraints shared by every artifact and workflow.
+# Leave out facts that can be read from the code or from AGENTS.md's
+# architecture overview.
+context: |
+  Write all artifacts in British English.
+  Specs describe behaviour that a user of Imposter can observe: configuration,
+  requests, responses, environment variables and logs. Keep Go package, type
+  and function names out of specs; put them in the design or tasks.
+
+rules:
+  specs:
+    - Put behaviour shared by several plugins in the core capability (for example request-matching), not in each protocol's spec.
+  tasks:
+    - Do not add a task to update CHANGELOG.md. The release process updates it.
+
+operations:
+  apply:
+    guidance:
+      - Run `make fmt` and `make test` before marking the change complete.
+  archive:
+    guidance:
+      - Run `npx openspec validate --all --strict` after archiving and fix any failure before merging.

@@ -1,0 +1,8 @@
+{
+  "name": "imposter-go",
+  "private": true,
+  "description": "Development tooling for imposter-go (OpenSpec CLI)",
+  "dependencies": {
+    "@fission-ai/openspec": "^2.4.1"
+  }
+}

@@ -40,3 +40,6 @@ coverage.html
 
 # Release notes extracted from CHANGELOG.md during CI
 /.changelog-extract.md
+
+# Node tooling (OpenSpec CLI)
+/node_modules/
