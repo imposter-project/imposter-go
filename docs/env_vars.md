@@ -30,7 +30,11 @@ When TLS is enabled, the default `IMPOSTER_SERVER_URL` scheme becomes `https`, a
 | Variable | Purpose | Default Value | Example |
 |----------|---------|---------------|---------|
 | `IMPOSTER_EXTERNAL_PLUGINS` | Enable external plugin support | `false` | `IMPOSTER_EXTERNAL_PLUGINS=true` |
-| `IMPOSTER_PLUGIN_DIR` | Directory containing external plugins | `~/.imposter/plugins` | `IMPOSTER_PLUGIN_DIR=/app/plugins` |
+| `IMPOSTER_PLUGIN_DIR` | Directory containing external plugins | `~/.imposter/plugins` (on AWS Lambda: `<package dir>/plugins`) | `IMPOSTER_PLUGIN_DIR=/app/plugins` |
+
+> External plugins are strictly opt-in: nothing is read from disk unless `IMPOSTER_EXTERNAL_PLUGINS=true`. This is deliberate, as it avoids any filesystem work during startup, which is most noticeable on AWS Lambda cold starts.
+>
+> On AWS Lambda, set `IMPOSTER_EXTERNAL_PLUGINS=true` on the function to load plugins bundled in the deployment package's `plugins` directory, which is the default plugin location there.
 
 ## Logging
 
