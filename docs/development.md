@@ -76,6 +76,14 @@ go test -v ./pkg/server
 
 ---
 
+## Contributing
+
+Contributions are welcome. Before a pull request can be merged, you must agree to the [Imposter Contributor Licence Agreement](../CLA.md). Submitting a contribution confirms your agreement to its terms.
+
+Imposter is licensed under the [Apache License 2.0 with the Commons Clause](../LICENSE). The agreement lets the Project distribute your contribution under these terms and under other licences, including commercial ones.
+
+---
+
 ## Releasing
 
 See the [release process documentation](./release.md).

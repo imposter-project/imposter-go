@@ -227,3 +227,9 @@ resources:
 ## Development
 
 See the [Development Guide](docs/development.md) for instructions on building, testing, and contributing to the project.
+
+---
+
+## Licence
+
+Imposter is licensed under the [Apache License 2.0](LICENSE) with the [Commons Clause](https://commonsclause.com/) License Condition v1.0. You may use, modify and redistribute it, and build products on top of it, but you may not sell the software itself, including as a paid hosted service or paid support, where the value comes entirely or substantially from Imposter's functionality. See [LICENSE](LICENSE) for the full terms.
