@@ -192,6 +192,27 @@ func CalculateMatchScore(exch *exchange.Exchange, matcher *config.RequestMatcher
 	return score, isWildcard
 }
 
+// HasCriteria reports whether the matcher declares at least one matching
+// criterion. A matcher can match with a zero score when its only criteria
+// are a path made of path parameters or a trailing wildcard, so the score
+// alone cannot tell such a matcher apart from one that declares nothing.
+func HasCriteria(matcher *config.RequestMatcher) bool {
+	return matcher.Method != "" ||
+		matcher.Path != "" ||
+		len(matcher.QueryParams) > 0 ||
+		len(matcher.RequestHeaders) > 0 ||
+		len(matcher.FormParams) > 0 ||
+		len(matcher.PathParams) > 0 ||
+		hasSingleBodyMatcher(matcher) ||
+		len(matcher.RequestBody.AllOf) > 0 ||
+		len(matcher.RequestBody.AnyOf) > 0 ||
+		len(matcher.AllOf) > 0 ||
+		len(matcher.AnyOf) > 0 ||
+		matcher.Operation != "" ||
+		matcher.SOAPAction != "" ||
+		matcher.Binding != ""
+}
+
 // hasSingleBodyMatcher checks if a request matcher has a single body matcher
 func hasSingleBodyMatcher(matcher *config.RequestMatcher) bool {
 	return matcher.RequestBody.BodyMatchCondition != nil &&

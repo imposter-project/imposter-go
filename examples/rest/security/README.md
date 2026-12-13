@@ -15,7 +15,7 @@ The security configuration supports:
 
 ## Example Configuration
 
-The `config.yaml` file in this directory shows how to:
+The `imposter-config.yaml` file in this directory shows how to:
 
 1. Set up global security rules that apply to all endpoints
 2. Configure resource-specific security rules
@@ -28,30 +28,38 @@ The `config.yaml` file in this directory shows how to:
 ```yaml
 # Global security rules (applied to all endpoints)
 security:
-  default: Deny  # Default effect if no conditions match (Deny or Permit)
+  default: Deny  # Effect if no condition is satisfied (Deny or Permit)
   conditions:
-    - effect: Permit  # Effect if condition matches (Permit or Deny)
+    - effect: Permit  # Effect if the condition is satisfied (Permit or Deny)
       requestHeaders:
         Authorization: "Bearer token123"  # Exact match
+    - effect: Permit
+      requestHeaders:
         X-API-Key:  # Advanced matcher
-          matcher:
-            operator: Matches
-            value: "^key-[0-9a-f]{8}$"
-      queryParams:
-        version: "v1"  # Exact match
-      formParams:
-        token: "valid-token"  # Exact match
+          operator: Matches
+          value: "^key-[0-9a-f]{8}$"
+    - effect: Deny
+      requestHeaders:
+        X-Client: "blocked"
 
 # Resource-specific security rules
 resources:
   - path: /protected
-    security:  # Overrides global security for this resource
+    security:  # Applies in addition to global security, only to this resource
       default: Deny
       conditions:
         - effect: Permit
           requestHeaders:
             X-Resource-Key: "secret"
 ```
+
+## How Conditions Are Evaluated
+
+- A condition is satisfied when all of its header, query parameter and form parameter checks match.
+- If any satisfied condition has `effect: Deny`, the request is rejected with `401 Unauthorised`, whatever the `default`.
+- Otherwise, if any satisfied condition has `effect: Permit`, the request is permitted. One `Permit` condition is enough.
+- Otherwise, the request is rejected if `default` is `Deny`, and permitted if not. A `security` block with `default: Deny` and no conditions rejects every request it applies to.
+- Global security applies to every request. A resource's own `security` block applies only to requests handled by that resource, which must satisfy both the global and the resource-level rules.
 
 ## Supported Matchers
 
@@ -65,9 +73,8 @@ You can use various matchers for your conditions:
 2. Advanced matchers:
    ```yaml
    X-API-Key:
-     matcher:
-       operator: Matches
-       value: "^key-[0-9a-f]{8}$"
+     operator: Matches
+     value: "^key-[0-9a-f]{8}$"
    ```
 
 Available operators:
@@ -98,8 +105,11 @@ Available operators:
    # Should succeed with valid API key
    curl -H "X-API-Key: key-12345678" http://localhost:8080/api
 
-   # Resource-specific protection
-   curl -H "X-Resource-Key: secret" http://localhost:8080/protected
+   # Should return 401 Unauthorised: blocked clients are always denied
+   curl -H "Authorization: Bearer token123" -H "X-Client: blocked" http://localhost:8080/api
+
+   # Resource-specific protection: requires both global and resource-level credentials
+   curl -H "Authorization: Bearer token123" -H "X-Resource-Key: secret" http://localhost:8080/protected
    ```
 
 ## Security Best Practices

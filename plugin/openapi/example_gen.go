@@ -41,8 +41,10 @@ func generateExampleRaw(response SparseResponse, exampleName string) (example in
 		}
 		return example, false, nil
 	}
-	logger.Warnf("no example or schema found for response")
-	return "", false, nil
+	// A response without an example or schema, such as one without
+	// content, has an empty body
+	logger.Debugf("no example or schema found for response")
+	return "", true, nil
 }
 
 // generateExampleJSON generates an example JSON response based on the sparse response object

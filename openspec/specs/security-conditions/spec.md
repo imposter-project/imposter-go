@@ -8,7 +8,7 @@ Defines how a configuration can reject requests that do not carry the expected h
 
 ### Requirement: Deny by default
 
-When the root `security` section sets `default: Deny` and has a condition with effect `Permit`, the engine SHALL return status 401 with the plain-text body `Unauthorised` to requests that do not satisfy the condition.
+When a `security` section sets `default: Deny`, the engine SHALL return status 401 with the plain-text body `Unauthorised` to requests that satisfy none of its conditions with effect `Permit`. A section with no `Permit` conditions SHALL reject every request it applies to.
 
 #### Scenario: Credentials missing
 
@@ -19,6 +19,35 @@ When the root `security` section sets `default: Deny` and has a condition with e
 
 - **WHEN** the request contains the required header
 - **THEN** the request is processed as normal
+
+#### Scenario: One of several Permit conditions satisfied
+
+- **WHEN** one `Permit` condition requires the header `X-A: 1`, another requires the header `X-B: 1`, and the request has only `X-B: 1`
+- **THEN** the request is processed as normal
+
+#### Scenario: No conditions
+
+- **WHEN** the `security` section sets `default: Deny` and has no conditions
+- **THEN** the response status is 401
+
+### Requirement: Deny conditions
+
+The engine SHALL return status 401 with the plain-text body `Unauthorised` to a request that satisfies a condition with effect `Deny`, whatever the section's `default` and even when the request also satisfies a `Permit` condition. A condition that does not set `effect` SHALL be treated as `Permit`.
+
+#### Scenario: Deny condition with default Permit
+
+- **WHEN** `default` is `Permit`, a `Deny` condition requires the header `X-Bad: 1`, and the request has that header
+- **THEN** the response status is 401
+
+#### Scenario: Deny condition with default Deny
+
+- **WHEN** `default` is `Deny`, the only condition has effect `Deny` and requires the header `X-Bad: 1`, and the request has that header
+- **THEN** the response status is 401
+
+#### Scenario: Deny takes precedence over Permit
+
+- **WHEN** a request satisfies both a `Permit` condition and a `Deny` condition
+- **THEN** the response status is 401
 
 ### Requirement: Condition criteria
 
@@ -31,18 +60,42 @@ A security condition SHALL be able to check `requestHeaders`, `queryParams` and 
 
 ### Requirement: Evaluation order
 
-The engine SHALL evaluate security conditions before any configured interceptors and resources.
+The engine SHALL evaluate the root `security` section before any configured interceptors and resources. It SHALL evaluate a resource's `security` section only once that resource has been selected to handle the request, after interceptors and before the resource's rate limiting, captures, steps and response.
 
 #### Scenario: Rejected request
 
-- **WHEN** a request is rejected with status 401
+- **WHEN** a request is rejected with status 401 by the root `security` section
 - **THEN** configured interceptors and resources are not processed
+
+#### Scenario: Rejected by resource-level security
+
+- **WHEN** a request is rejected with status 401 by the `security` section of the selected resource
+- **THEN** the resource's captures, steps and response are not processed
+
+### Requirement: Resource-level security
+
+A `security` section on a resource SHALL apply only to requests handled by that resource. A request handled by such a resource SHALL satisfy both the root `security` section, if any, and the resource's own section.
+
+#### Scenario: Other resource in the same configuration
+
+- **WHEN** only the resource `/protected` has a `security` section with `default: Deny`, and a request to `/public` matches another resource
+- **THEN** the request to `/public` is processed as normal
+
+#### Scenario: Protected resource
+
+- **WHEN** a request to `/protected` does not satisfy that resource's `Permit` condition
+- **THEN** the response status is 401
+
+#### Scenario: Root and resource-level security
+
+- **WHEN** a request satisfies the resource's `security` section but not the root `security` section, which sets `default: Deny`
+- **THEN** the response status is 401
 
 ### Requirement: Permit by default
 
-When `security` does not set `default: Deny`, the engine SHALL NOT reject requests because of security conditions.
+When `security` does not set `default: Deny`, the engine SHALL reject only requests that satisfy a condition with effect `Deny`.
 
 #### Scenario: No default set
 
-- **WHEN** the `security` section omits `default`
+- **WHEN** the `security` section omits `default` and the request satisfies none of its `Deny` conditions
 - **THEN** requests are processed as normal

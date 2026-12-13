@@ -210,8 +210,8 @@ exch.ResponseState.CleanupFunctions = append(exch.ResponseState.CleanupFunctions
 
 **Cleanup Execution Flow:**
 1. Request processed normally
-2. Response written to client via `WriteToResponseWriter()`
-3. Cleanup functions executed automatically
+2. Response written to client via `WriteToResponseWriter()`, or the connection taken over (WebSocket upgrade) or closed (`fail: CloseConnection`)
+3. Cleanup functions executed automatically - `WriteToResponseWriter()` defers them, so they run on every exit path
 4. Counter decremented atomically
 
 ### 6. Store Implementation Details

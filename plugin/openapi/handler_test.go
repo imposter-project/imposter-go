@@ -23,6 +23,7 @@ func TestOpenAPIHandlerEndToEnd(t *testing.T) {
 		wantStatus    int
 		wantBodyJson  bool
 		wantBodyMatch string
+		wantEmptyBody bool
 		wantHeaders   map[string]string
 	}{
 		// OpenAPI 3.0 Tests
@@ -180,11 +181,13 @@ func TestOpenAPIHandlerEndToEnd(t *testing.T) {
 				req.Header.Set("Accept", "application/json")
 				return req
 			}(),
+			// the 405 response declares no schema, so it has no content
 			wantStatus:    http.StatusMethodNotAllowed,
 			wantBodyJson:  false,
 			wantBodyMatch: ``,
+			wantEmptyBody: true,
 			wantHeaders: map[string]string{
-				"Content-Type": "application/json",
+				"Content-Type": "",
 			},
 		},
 		{
@@ -363,6 +366,10 @@ Content-Type: image/jpeg
 				} else {
 					assert.Contains(t, string(responseState.Body), tt.wantBodyMatch, "Response body mismatch")
 				}
+			}
+
+			if tt.wantEmptyBody {
+				assert.Empty(t, responseState.Body, "Expected an empty response body")
 			}
 
 			// Assert headers

@@ -1,24 +1,38 @@
 plugin: rest
 
-# Global security configuration - applies to all resources unless overridden
+# Global security configuration - applies to all resources.
+# A request is permitted if it satisfies any one of the Permit conditions,
+# and is always rejected if it satisfies a Deny condition.
 security:
-  default: Deny  # Default deny if no conditions match
+  default: Deny  # Deny if no Permit condition is satisfied
   conditions:
+    # Either a bearer token...
     - effect: Permit
       requestHeaders:
         Authorization: "Bearer token123"  # Simple exact match
+
+    # ...or an API key...
+    - effect: Permit
+      requestHeaders:
         X-API-Key:  # Advanced matcher with regex
-          matcher:
-            operator: Matches
-            value: "^key-[0-9a-f]{8}$"
+          operator: Matches
+          value: "^key-[0-9a-f]{8}$"
+
+    # ...or a query parameter and a form parameter together
+    - effect: Permit
       queryParams:
         version: "v1"  # Simple exact match for query param
       formParams:
         token: "valid-token"  # Simple exact match for form param
 
+    # Requests from a blocked client are always rejected, even with valid credentials
+    - effect: Deny
+      requestHeaders:
+        X-Client: "blocked"
+
 # Resources with different security configurations
 resources:
-  # Public endpoint - no additional security
+  # Endpoint without its own security rules - only global security applies
   - path: /public
     response:
       content: "This is a public endpoint"
@@ -32,7 +46,7 @@ resources:
 
   # Extra protected endpoint - has its own security rules
   - path: /protected
-    security:  # Resource-level security overrides global
+    security:  # Resource-level security applies in addition to global security
       default: Deny
       conditions:
         - effect: Permit
@@ -50,24 +64,20 @@ resources:
         - effect: Permit  # Admin access with role header
           requestHeaders:
             X-Role:
-              matcher:
-                operator: EqualTo
-                value: "admin"
+              operator: EqualTo
+              value: "admin"
             X-Admin-Key:
-              matcher:
-                operator: Exists  # Just check if header exists
+              operator: Exists  # Just check if header exists
 
-        - effect: Permit  # Alternative access with special token
+        - effect: Permit  # Alternative access with special token - either condition is sufficient
           requestHeaders:
             Authorization:
-              matcher:
-                operator: Matches
-                value: "^AdminToken-[A-Z]{10}$"
+              operator: Matches
+              value: "^AdminToken-[A-Z]{10}$"
           queryParams:
             admin:
-              matcher:
-                operator: EqualTo
-                value: "true"
+              operator: EqualTo
+              value: "true"
     response:
       content: "Admin endpoint - requires admin authentication"
       statusCode: 200
@@ -84,43 +94,36 @@ resources:
             
             # Not equal
             Header2:
-              matcher:
-                operator: NotEqualTo
-                value: "wrong-value"
+              operator: NotEqualTo
+              value: "wrong-value"
             
             # Contains
             Header3:
-              matcher:
-                operator: Contains
-                value: "partial"
+              operator: Contains
+              value: "partial"
             
             # Not contains
             Header4:
-              matcher:
-                operator: NotContains
-                value: "forbidden"
+              operator: NotContains
+              value: "forbidden"
             
             # Regex match
             Header5:
-              matcher:
-                operator: Matches
-                value: "^prefix-.*$"
+              operator: Matches
+              value: "^prefix-.*$"
             
             # Regex not match
             Header6:
-              matcher:
-                operator: NotMatches
-                value: "^invalid-.*$"
+              operator: NotMatches
+              value: "^invalid-.*$"
             
             # Exists check
             Header7:
-              matcher:
-                operator: Exists
+              operator: Exists
             
             # Not exists check
             Header8:
-              matcher:
-                operator: NotExists
+              operator: NotExists
     response:
       content: "Matcher test endpoint"
       statusCode: 200 

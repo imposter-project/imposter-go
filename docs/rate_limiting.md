@@ -248,7 +248,7 @@ Rate limiting uses "greater than" logic to determine when thresholds are exceede
 3. **Threshold evaluation** checks if any limits are exceeded
 4. **If rate limited**: Counter is rolled back and rate limit response is returned
 5. **If not rate limited**: Request processes normally
-6. **After response**: Counter is decremented automatically
+6. **After response**: Counter is decremented automatically, including when a `fail: CloseConnection` response closes the connection
 
 ### Resource Identification
 Each resource is identified by a unique key that includes:

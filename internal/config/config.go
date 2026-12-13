@@ -337,11 +337,6 @@ func parseConfig(path string, imposterConfig *ImposterConfig) ([]Config, error) 
 		}
 	}
 
-	// Transform security config into interceptors for all configs
-	for i := range configs {
-		transformSecurityConfig(&configs[i])
-	}
-
 	return configs, nil
 }
 

@@ -50,12 +50,14 @@ type ProtocolHooks struct {
 }
 
 // RunPipeline executes the common request processing pipeline:
-//  1. Process interceptors (match, capture, steps, response)
-//  2. Match all resources and find the best match
-//  3. Rate-limit check
-//  4. Capture request data
-//  5. Execute steps
-//  6. Process response
+//  1. Root-level security check
+//  2. Process interceptors (match, capture, steps, response)
+//  3. Match all resources and find the best match
+//  4. Resource-level security check
+//  5. Rate-limit check
+//  6. Capture request data
+//  7. Execute steps
+//  8. Process response
 func RunPipeline(
 	cfg *config.Config,
 	imposterConfig *config.ImposterConfig,
@@ -91,10 +93,15 @@ func RunPipeline(
 		processResp = defaultProcessResponse
 	}
 
+	// Root-level security applies to every request reaching this configuration
+	if enforceSecurity(cfg.Security, exch, nil, systemNamespaces, imposterConfig, respProc, processResp) {
+		return
+	}
+
 	// Process interceptors first
 	for _, interceptorCfg := range cfg.Interceptors {
 		score, _ := calcScore(exch, &interceptorCfg.RequestMatcher, systemNamespaces, imposterConfig)
-		if score > 0 {
+		if isMatch(score, &interceptorCfg.RequestMatcher) {
 			logger.Infof("matched interceptor - method:%s, path:%s", r.Method, r.URL.Path)
 			if interceptorCfg.Capture != nil {
 				capture.CaptureRequestData(imposterConfig, &interceptorCfg.RequestMatcher, interceptorCfg.Capture, exch)
@@ -134,7 +141,7 @@ func RunPipeline(
 	var matches []matcher.MatchResult
 	for _, res := range cfg.Resources {
 		score, isWildcard := calcScore(exch, &res.RequestMatcher, systemNamespaces, imposterConfig)
-		if score > 0 {
+		if isMatch(score, &res.RequestMatcher) {
 			matches = append(matches, matcher.MatchResult{Resource: &res, Score: score, Wildcard: isWildcard, RuntimeGenerated: res.RuntimeGenerated})
 		}
 	}
@@ -147,6 +154,11 @@ func RunPipeline(
 	best, tie := matcher.FindBestMatch(matches)
 	if tie {
 		logger.Warnf("multiple equally specific matches, using the first")
+	}
+
+	// Resource-level security applies only to requests handled by the resource
+	if enforceSecurity(best.Resource.Security, exch, &best.Resource.RequestMatcher, systemNamespaces, imposterConfig, respProc, processResp) {
+		return
 	}
 
 	// Check rate limiting if configured
@@ -215,6 +227,14 @@ func RunPipeline(
 	if !responseState.Handled {
 		responseState.HandledWithResource(&best.Resource.BaseResource)
 	}
+}
+
+// isMatch reports whether a score indicates a match. A positive score always
+// matches. A zero score matches when the matcher declares at least one
+// criterion, such as a path consisting only of path parameters or a trailing
+// wildcard, which match without adding to the score.
+func isMatch(score int, reqMatcher *config.RequestMatcher) bool {
+	return score > 0 || (score == 0 && matcher.HasCriteria(reqMatcher))
 }
 
 func defaultStepErrorHandler(responseState *exchange.ResponseState, msg string) {

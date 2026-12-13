@@ -92,14 +92,13 @@ func (rs *ResponseState) ClearExplicitFlags() {
 
 // WriteToResponseWriter writes the final state to the http.ResponseWriter
 func (rs *ResponseState) WriteToResponseWriter(w http.ResponseWriter) {
+	// Execute cleanup functions once the response has been written, or the
+	// connection taken over or closed, whichever way this function returns.
+	defer rs.runCleanupFunctions()
+
 	if rs.Hijacked {
 		// The connection has been taken over (e.g. websocket upgrade); nothing
-		// may be written, but cleanup functions still run.
-		for _, cleanup := range rs.CleanupFunctions {
-			if cleanup != nil {
-				cleanup()
-			}
-		}
+		// may be written.
 		return
 	}
 
@@ -135,8 +134,11 @@ func (rs *ResponseState) WriteToResponseWriter(w http.ResponseWriter) {
 	for key, value := range rs.Trailers {
 		w.Header().Set(key, value)
 	}
+}
 
-	// Execute cleanup functions after response is written
+// runCleanupFunctions executes the registered cleanup functions, such as
+// releasing a rate limit count.
+func (rs *ResponseState) runCleanupFunctions() {
 	for _, cleanup := range rs.CleanupFunctions {
 		if cleanup != nil {
 			cleanup()

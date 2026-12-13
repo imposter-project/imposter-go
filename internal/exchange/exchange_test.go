@@ -1,6 +1,8 @@
 package exchange
 
 import (
+	"bufio"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -139,6 +141,38 @@ func TestResponseState_WriteToResponseWriter(t *testing.T) {
 		assert.Empty(t, rec.Body.String())
 	})
 
+	t.Run("closed connections still clean up", func(t *testing.T) {
+		cleaned := false
+		rs := &ResponseState{
+			Stopped:          true,
+			StatusCode:       http.StatusOK,
+			CleanupFunctions: []func(){func() { cleaned = true }},
+		}
+		w := newHijackableRecorder()
+
+		rs.WriteToResponseWriter(w)
+
+		assert.True(t, w.hijacked, "the connection should be hijacked so it can be closed")
+		assert.True(t, w.serverConnClosed(), "the hijacked connection should be closed")
+		assert.True(t, cleaned, "cleanup functions should run after the connection is closed")
+		assert.Empty(t, w.Body.String())
+	})
+
+	t.Run("closing unsupported falls back to an error and cleans up", func(t *testing.T) {
+		cleaned := false
+		rs := &ResponseState{
+			Stopped:          true,
+			StatusCode:       http.StatusOK,
+			CleanupFunctions: []func(){func() { cleaned = true }},
+		}
+		rec := httptest.NewRecorder()
+
+		rs.WriteToResponseWriter(rec)
+
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.True(t, cleaned)
+	})
+
 	t.Run("declares and writes trailers", func(t *testing.T) {
 		rs := &ResponseState{
 			StatusCode: http.StatusOK,
@@ -153,4 +187,30 @@ func TestResponseState_WriteToResponseWriter(t *testing.T) {
 		assert.Equal(t, "X-Checksum", rec.Header().Get("Trailer"))
 		assert.Equal(t, "abc123", rec.Header().Get("X-Checksum"))
 	})
+}
+
+// hijackableRecorder is a response recorder that supports connection
+// hijacking, using an in-memory connection pair.
+type hijackableRecorder struct {
+	*httptest.ResponseRecorder
+	hijacked   bool
+	serverConn net.Conn
+	clientConn net.Conn
+}
+
+func newHijackableRecorder() *hijackableRecorder {
+	server, client := net.Pipe()
+	return &hijackableRecorder{ResponseRecorder: httptest.NewRecorder(), serverConn: server, clientConn: client}
+}
+
+func (h *hijackableRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	h.hijacked = true
+	return h.serverConn, bufio.NewReadWriter(bufio.NewReader(h.serverConn), bufio.NewWriter(h.serverConn)), nil
+}
+
+// serverConnClosed reports whether the server side of the connection has
+// been closed, as seen from the client side.
+func (h *hijackableRecorder) serverConnClosed() bool {
+	_, err := h.clientConn.Read(make([]byte, 1))
+	return err != nil
 }
