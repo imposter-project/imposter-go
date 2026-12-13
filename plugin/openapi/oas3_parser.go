@@ -106,7 +106,11 @@ func (p *openAPI3Parser) processResponse(resp *v3.Response) []Response {
 	if resp.Content == nil || resp.Content.Len() == 0 {
 		responses = []Response{
 			{
+				UniqueID:    uuid.NewV4().String(),
 				ContentType: "",
+				SparseResponse: SparseResponse{
+					Examples: make(map[string]string),
+				},
 			},
 		}
 	} else {
