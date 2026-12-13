@@ -79,11 +79,11 @@ config:
         - "com.example.app://oauth/callback"
         - "http://localhost:8080/mobile-callback"
 
-  # Optional: JWT signing configuration (defaults to HS256 if not specified)
+  # Optional: JWT signing configuration (defaults to RS256 with a generated key pair if not specified)
   jwt:
     algorithm: "HS256"  # Use "RS256" for RSA signing
     secret: "your-secure-32-char-or-longer-secret"  # Required for HS256 in production
-    # The following are required only for RS256:
+    # The following are used only for RS256 (a key pair is generated if omitted):
     # private_key: |
     #   -----BEGIN PRIVATE KEY-----
     #   MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC...
@@ -222,7 +222,7 @@ curl http://localhost:8080/oidc/.well-known/openid-configuration
   "userinfo_endpoint": "http://localhost:8080/oidc/userinfo",
   "response_types_supported": ["code"],
   "subject_types_supported": ["public"],
-  "id_token_signing_alg_values_supported": ["HS256"],
+  "id_token_signing_alg_values_supported": ["RS256"],
   "scopes_supported": ["openid", "profile", "email"],
   "claims_supported": ["sub", "name", "given_name", "family_name", "email"],
   "code_challenge_methods_supported": ["S256", "plain"]
@@ -432,8 +432,8 @@ The plugin provides detailed error responses following OIDC specifications:
 ## Security Considerations
 
 - **JWT Signing**: 
-  - **HS256** (default): Tokens are signed with HS256 using a configurable secret. If no secret is provided, a random one is generated with a warning (not suitable for multi-instance deployments)
-  - **RS256**: Tokens are signed with RSA private key, verified using RSA public key distributed via JWKS endpoint
+  - **HS256**: Tokens are signed with HS256 using a configurable secret. If no secret is provided, a random one is generated with a warning (not suitable for multi-instance deployments)
+  - **RS256** (default): Tokens are signed with RSA private key, verified using RSA public key distributed via JWKS endpoint. If no key pair is provided, one is generated at startup with a warning (not suitable for multi-instance deployments)
   - RS256 is recommended for production environments where tokens are verified by multiple services
 - **Code Expiration**: Authorization codes expire after 10 minutes
 - **Token Expiration**: Access tokens expire after 1 hour
