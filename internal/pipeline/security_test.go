@@ -363,3 +363,28 @@ func TestRunPipeline_ResourceSecurityOverridesInterceptorExplicitStatus(t *testi
 
 	requireUnauthorised(t, runTestPipeline(cfg, "/x", nil, nil))
 }
+
+// TestRunPipeline_RejectedRequestNotCountedForRateLimit verifies that
+// resource-level security is evaluated before rate limiting, so a rejected
+// request neither counts as active nor receives the concurrency response.
+func TestRunPipeline_RejectedRequestNotCountedForRateLimit(t *testing.T) {
+	cfg := &config.Config{
+		Plugin: "rest",
+		Resources: []config.Resource{
+			{
+				BaseResource: config.BaseResource{
+					RequestMatcher: config.RequestMatcher{Path: "/limited"},
+					Concurrency: []config.ConcurrencyLimit{
+						{Threshold: 0, Response: &config.Response{StatusCode: http.StatusTooManyRequests}},
+					},
+					Response: &config.Response{Content: "resource"},
+				},
+				Security: &config.SecurityConfig{Default: "Deny"},
+			},
+		},
+	}
+
+	responseState := runTestPipeline(cfg, "/limited", nil, nil)
+	requireUnauthorised(t, responseState)
+	require.Empty(t, responseState.CleanupFunctions, "a rejected request should not be counted by the rate limiter")
+}

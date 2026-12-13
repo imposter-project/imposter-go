@@ -2,6 +2,7 @@ package test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -118,4 +119,35 @@ resources:
 	status, body := doRequest(t, http.MethodGet, server.URL+"/x", nil)
 	require.Equal(t, http.StatusUnauthorized, status)
 	require.Equal(t, "Unauthorised", body)
+}
+
+// TestSecurity_QueryAndFormParamConditions verifies that query and form
+// parameter checks in a condition must all match for it to be satisfied.
+func TestSecurity_QueryAndFormParamConditions(t *testing.T) {
+	server := startServerWithConfig(t, `plugin: rest
+security:
+  default: Deny
+  conditions:
+    - effect: Permit
+      queryParams:
+        version: v1
+      formParams:
+        token: valid-token
+resources:
+  - path: /x
+    method: POST
+    response:
+      content: ok
+`)
+
+	post := func(query, form string) int {
+		resp, err := http.Post(server.URL+"/x"+query, "application/x-www-form-urlencoded", strings.NewReader(form))
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	require.Equal(t, http.StatusOK, post("?version=v1", "token=valid-token"))
+	require.Equal(t, http.StatusUnauthorized, post("?version=v1", "token=wrong"))
+	require.Equal(t, http.StatusUnauthorized, post("", "token=valid-token"))
 }

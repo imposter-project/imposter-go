@@ -141,3 +141,77 @@ func TestGenerateExampleJSON_NoExampleOrSchema(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "", got)
 }
+
+// TestResourceSecurity verifies that a configured resource's security is
+// enforced in the OpenAPI plugin, whose generated interceptors prepare a
+// response from the specification before resources are matched, and that
+// it does not apply to other operations.
+func TestResourceSecurity(t *testing.T) {
+	spec := `openapi: 3.0.0
+info:
+  title: test
+  version: "1"
+paths:
+  /public:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example: {"visibility": "public"}
+  /private:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example: {"visibility": "private"}
+`
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "spec.yaml"), []byte(spec), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "test-config.yaml"), []byte(`plugin: openapi
+specFile: spec.yaml
+resources:
+  - path: /private
+    method: GET
+    security:
+      default: Deny
+      conditions:
+        - effect: Permit
+          requestHeaders:
+            X-Key: secret
+`), 0644))
+
+	store.InitStoreProvider()
+	imposterConfig := &config.ImposterConfig{}
+	configs, err := config.LoadConfig(dir, imposterConfig)
+	require.NoError(t, err)
+	handler, err := NewPluginHandler(&configs[0], imposterConfig)
+	require.NoError(t, err)
+
+	handle := func(path string, headers map[string]string) *exchange.ResponseState {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		responseState := response.NewResponseState()
+		exch := exchange.NewExchange(req, nil, store.NewRequestStore(), responseState)
+		handler.HandleRequest(exch, response.NewProcessor(imposterConfig, dir))
+		return responseState
+	}
+
+	rs := handle("/public", nil)
+	assert.Equal(t, http.StatusOK, rs.StatusCode)
+	assert.JSONEq(t, `{"visibility": "public"}`, string(rs.Body))
+
+	rs = handle("/private", nil)
+	assert.Equal(t, http.StatusUnauthorized, rs.StatusCode)
+	assert.Equal(t, "Unauthorised", string(rs.Body))
+	assert.Equal(t, "text/plain", rs.Headers["Content-Type"])
+
+	rs = handle("/private", map[string]string{"X-Key": "secret"})
+	assert.Equal(t, http.StatusOK, rs.StatusCode)
+	assert.JSONEq(t, `{"visibility": "private"}`, string(rs.Body))
+}
