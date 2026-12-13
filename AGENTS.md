@@ -6,6 +6,15 @@ This file provides guidance to agents when working with code in this repository.
 
 - Use British English spelling for all function and variable names, comments and documentation.
 
+## Specifications (OpenSpec)
+
+`openspec/specs/` describes how Imposter currently behaves, with one spec per capability. Read the relevant spec before changing a capability.
+
+- OpenSpec must be used for any change that would affect a spec or change existing behaviour, including features, bug fixes, API changes and configuration changes.
+- Start with the `openspec-propose` skill, implement with `openspec-apply-change`, and finish with `openspec-archive-change`.
+- Specs and change archives must be kept in sync. Before merging a change, archive the approved OpenSpec change so the specifications under `openspec/specs/` are updated.
+- Run `npm ci` once to install the OpenSpec CLI, then check the specs with `npx openspec validate --all --strict`.
+
 ## Development Commands
 
 ### Building and Running
