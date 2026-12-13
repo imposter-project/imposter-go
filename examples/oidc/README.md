@@ -12,7 +12,7 @@ This example demonstrates the `oidc-server` external plugin that provides OpenID
   - `/oidc/userinfo` - Userinfo endpoint
 - **Web-based Authentication** with username/password form
 - **Configurable Users and Clients** via YAML configuration
-- **JWT Token Support** with HS256 signing
+- **JWT Token Support** with RS256 signing
 - **Standard OIDC Scopes**: `openid`, `profile`, `email`
 
 ## Configuration
@@ -166,7 +166,7 @@ This provides metadata about the authorization server endpoints and capabilities
 
 ## Security Notes
 
-- JWT tokens are signed with HS256 using a randomly generated secret
+- JWT tokens are signed with RS256 using a key pair generated at startup
 - Passwords in the example use plain text for simplicity - use bcrypt hashed passwords in production
 - Authorization codes and access tokens have configurable expiration times
 - PKCE is supported for enhanced security with public clients

@@ -8,7 +8,7 @@ This document lists all environment variables that Imposter supports, their purp
 |----------|---------|---------------|---------|
 | `IMPOSTER_PORT` | HTTP server port | `"8080"` | `IMPOSTER_PORT=3000` |
 | `IMPOSTER_SERVER_URL` | Server base URL | `http://localhost:{PORT}` | `IMPOSTER_SERVER_URL=https://api.example.com` |
-| `IMPOSTER_CONFIG_DIR` | Configuration directory path | Current directory | `IMPOSTER_CONFIG_DIR=/app/config` |
+| `IMPOSTER_CONFIG_DIR` | Configuration directory path, or several separated by commas. Used when no directory is given as a command-line argument | None; startup fails if no directory is given (on AWS Lambda: `/var/task/config`) | `IMPOSTER_CONFIG_DIR=/app/config` |
 | `IMPOSTER_CONFIG_SCAN_RECURSIVE` | Enable recursive config scanning | `false` | `IMPOSTER_CONFIG_SCAN_RECURSIVE=true` |
 | `IMPOSTER_AUTO_BASE_PATH` | Auto-generate base paths from directory structure | `false` | `IMPOSTER_AUTO_BASE_PATH=true` |
 | `IMPOSTER_SUPPORT_LEGACY_CONFIG` | Enable legacy configuration format support | `false` | `IMPOSTER_SUPPORT_LEGACY_CONFIG=true` |
