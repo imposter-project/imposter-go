@@ -53,6 +53,27 @@ jobs:
     - name: Integration tests
       run: go test -tags integration -v -timeout 120s ./internal/store/
 
+  validate-specs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+
+    - name: Install OpenSpec
+      run: npm ci --ignore-scripts
+
+    - name: Validate specs
+      run: npx --no-install openspec validate --all --strict
+      env:
+        OPENSPEC_TELEMETRY: '0'
+
   release:
     needs: [docker-manifest, publish-plugins, integration-test]
     runs-on: ubuntu-latest-l
