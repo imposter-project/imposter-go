@@ -6,6 +6,14 @@ This file provides guidance to agents when working with code in this repository.
 
 - Use British English spelling for all function and variable names, comments and documentation.
 
+## Related Repositories
+
+Other repositories in the `imposter-project` GitHub organisation give useful context:
+
+- [`imposter-project/imposter`](https://github.com/imposter-project/imposter) - User-facing documentation for the whole Imposter project, published at [docs.imposter.sh](https://docs.imposter.sh/), plus examples. It is the source of truth for user documentation: put new user docs there and link to them from here rather than duplicating them. Maintainer- and developer-facing material stays in this repository.
+- [`imposter-project/imposter-cli`](https://github.com/imposter-project/imposter-cli) - The `imposter` command line tool. Users usually run this engine through it, for example `imposter up -t native [CONFIG_DIR]`, which downloads an `imposter-go` release. Its flags (such as `-d`/`--detach` on `imposter up`) are not flags of this repository's server binary, which takes config directories as positional arguments. README commands starting with `imposter` refer to the CLI.
+- [`imposter-project/imposter-jvm-engine`](https://github.com/imposter-project/imposter-jvm-engine) - The previous engine (v4), written in Kotlin. Useful as a reference for the intended behaviour of shared configuration features.
+
 ## Specifications (OpenSpec)
 
 `openspec/specs/` describes how Imposter currently behaves, with one spec per capability. Read the relevant spec before changing a capability.
