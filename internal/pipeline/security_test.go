@@ -388,3 +388,40 @@ func TestRunPipeline_RejectedRequestNotCountedForRateLimit(t *testing.T) {
 	requireUnauthorised(t, responseState)
 	require.Empty(t, responseState.CleanupFunctions, "a rejected request should not be counted by the rate limiter")
 }
+
+func TestRunPipeline_GeneratedFallbackDoesNotBypassResourceSecurity(t *testing.T) {
+	tests := []struct {
+		name         string
+		resourcePath string
+		requestPath  string
+	}{
+		{name: "parameter path", resourcePath: "/{id}", requestPath: "/abc"},
+		{name: "wildcard path", resourcePath: "/*", requestPath: "/a/b/c"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &config.Config{
+				Plugin: "rest",
+				Resources: []config.Resource{
+					{
+						BaseResource: config.BaseResource{
+							RequestMatcher: config.RequestMatcher{Path: tt.resourcePath},
+							Response:       &config.Response{Content: "configured"},
+						},
+						Security: &config.SecurityConfig{Default: "Deny"},
+					},
+					{
+						BaseResource: config.BaseResource{
+							RuntimeGenerated: true,
+							RequestMatcher:   config.RequestMatcher{Method: http.MethodGet},
+							Response:         &config.Response{Content: "generated"},
+						},
+					},
+				},
+			}
+
+			requireUnauthorised(t, runTestPipeline(cfg, tt.requestPath, nil, nil))
+		})
+	}
+}

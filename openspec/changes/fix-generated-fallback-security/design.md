@@ -22,13 +22,13 @@ OpenAPI and SOAP generated interceptors run before resource selection. They capt
 
 ## Decisions
 
-### Filter generated matches inside `FindBestMatch`
+### Prioritise configured matches inside `FindBestMatch`
 
-At the start of `FindBestMatch`, retain only matches with `RuntimeGenerated == false` when at least one such match exists. Run the existing score and wildcard comparison on that filtered slice. If every match is generated, retain the full slice. Remove the now-unreachable equal-score generated-versus-configured tie branch.
+Compare `RuntimeGenerated` before scores in the existing selection loop. When the statuses differ, retain the configured match; when they match, run the existing score and wildcard comparison. This removes generated matches from contention whenever a configured match exists, independent of slice order and score, without allocating a filtered slice. Remove the obsolete equal-score generated-versus-configured tie branch.
 
-This keeps the policy at the single selection point used by the pipeline, rather than duplicating it in OpenAPI and SOAP. It also makes the priority independent of slice order and match score.
+This keeps the policy at the single selection point used by the pipeline, rather than duplicating it in OpenAPI and SOAP.
 
-*Alternative considered:* filter matches in `RunPipeline`. This would fix the caller but leave `FindBestMatch` implementing a different priority rule from the one required by its callers and unit tests. Filtering in the selector keeps all selection rules together.
+*Alternative considered:* filter matches in `RunPipeline` or build a filtered slice at the start of `FindBestMatch`. Filtering in the caller would leave the selector implementing a different priority rule, while building a slice adds an allocation on every selection. The comparison loop applies the same priority without either drawback.
 
 ### Leave generated interceptors unchanged
 

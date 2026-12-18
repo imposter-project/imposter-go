@@ -45,6 +45,33 @@ func TestFindBestMatch(t *testing.T) {
 			wantTie:  false,
 		},
 		{
+			name: "configured match preferred over higher-scoring generated match",
+			matches: []MatchResult{
+				{Resource: &config.Resource{}, Score: 3, RuntimeGenerated: true},
+				{Resource: &config.Resource{}, Score: 1},
+			},
+			wantBest: MatchResult{Resource: &config.Resource{}, Score: 1},
+			wantTie:  false,
+		},
+		{
+			name: "configured match preferred regardless of order",
+			matches: []MatchResult{
+				{Resource: &config.Resource{}, Score: 1},
+				{Resource: &config.Resource{}, Score: 3, RuntimeGenerated: true},
+			},
+			wantBest: MatchResult{Resource: &config.Resource{}, Score: 1},
+			wantTie:  false,
+		},
+		{
+			name: "higher-scoring generated match wins without configured matches",
+			matches: []MatchResult{
+				{Resource: &config.Resource{}, Score: 1, RuntimeGenerated: true},
+				{Resource: &config.Resource{}, Score: 3, RuntimeGenerated: true},
+			},
+			wantBest: MatchResult{Resource: &config.Resource{}, Score: 3, RuntimeGenerated: true},
+			wantTie:  false,
+		},
+		{
 			name: "non-wildcard preferred over wildcard with same score",
 			matches: []MatchResult{
 				{Resource: &config.Resource{}, Score: 2, Wildcard: true},
@@ -87,6 +114,7 @@ func TestFindBestMatch(t *testing.T) {
 			gotBest, gotTie := FindBestMatch(tt.matches)
 			assert.Equal(t, tt.wantBest.Score, gotBest.Score)
 			assert.Equal(t, tt.wantBest.Wildcard, gotBest.Wildcard)
+			assert.Equal(t, tt.wantBest.RuntimeGenerated, gotBest.RuntimeGenerated)
 			assert.Equal(t, tt.wantTie, gotTie)
 		})
 	}

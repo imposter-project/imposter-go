@@ -76,3 +76,20 @@ func TestRunPipeline_ParameterOnlyPathInterceptorMatches(t *testing.T) {
 	require.Equal(t, 403, responseState.StatusCode)
 	require.Equal(t, "intercepted", string(responseState.Body))
 }
+
+func TestRunPipeline_GeneratedFallbackUsedWithoutConfiguredMatch(t *testing.T) {
+	cfg := &config.Config{
+		Plugin: "rest",
+		Resources: []config.Resource{
+			{
+				BaseResource: config.BaseResource{
+					RuntimeGenerated: true,
+					RequestMatcher:   config.RequestMatcher{Path: "/abc"},
+					Response:         &config.Response{Content: "generated"},
+				},
+			},
+		},
+	}
+
+	requireContent(t, runTestPipeline(cfg, "/abc", nil, nil), "generated")
+}
