@@ -53,6 +53,21 @@ When a response sets `dir`, the engine SHALL return the file in that directory c
 - **WHEN** a resource sets `dir` but its path does not end in `/*`
 - **THEN** the response status is 500
 
+### Requirement: Directory response file access restriction
+
+The engine SHALL NOT serve a directory response file located outside the configured `dir`, even when that file remains inside the configuration directory.
+
+#### Scenario: Encoded parent segment selects a sibling file
+
+- **WHEN** a resource path is `/public/*` with `dir: public` and the request path contains an encoded parent segment that resolves to `imposter-config.yaml` beside `public`
+- **THEN** the response status is 500
+- **AND** the contents of `imposter-config.yaml` are not returned
+
+#### Scenario: File remains within the configured directory
+
+- **WHEN** a resource path is `/public/*` with `dir: public` and the request path is `/public/css/main.css`
+- **THEN** the response is the contents of `public/css/main.css`
+
 ### Requirement: Content type
 
 When no `Content-Type` is set and the response has a body, the engine SHALL derive it from the response file's extension, using `application/octet-stream` for an unknown extension. For inline content it SHALL use `application/json`.
