@@ -19,13 +19,16 @@ type PluginHandler struct {
 // NewPluginHandler creates a new OpenAPI plugin handler
 func NewPluginHandler(cfg *config.Config, imposterConfig *config.ImposterConfig) (*PluginHandler, error) {
 	// Resolve spec file path (handles URL downloads if needed)
+	downloadedSpec := isURL(cfg.SpecFile)
 	specFile, err := resolveSpecFile(cfg.SpecFile, cfg.ConfigDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve OpenAPI spec file: %w", err)
 	}
 
 	opts := parserOptions{
-		stripServerPath: cfg.StripServerPath,
+		stripServerPath:   cfg.StripServerPath,
+		downloadedSpec:    downloadedSpec,
+		fileReferenceRoot: cfg.ConfigDir,
 	}
 
 	if !cfg.PluginConfig.IsZero() {
