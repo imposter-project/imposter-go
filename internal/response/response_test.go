@@ -374,7 +374,8 @@ func TestProcessResponse(t *testing.T) {
 			requestStore := store.NewRequestStore()
 			imposterConfig := &config.ImposterConfig{}
 			exch := exchange.NewExchange(req, nil, requestStore, rs)
-			processResponse(exch, tt.requestMatcher, &tt.response, tmpDir, imposterConfig)
+			respProc := NewProcessor(imposterConfig, tmpDir)
+			respProc(exch, tt.requestMatcher, &tt.response)
 
 			assert.Equal(t, tt.expectedStatus, rs.StatusCode)
 			if tt.expectedBody != "" {
