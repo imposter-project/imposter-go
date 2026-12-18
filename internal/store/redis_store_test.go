@@ -178,6 +178,91 @@ func TestRedisStore_GetAllValues(t *testing.T) {
 	})
 }
 
+func TestRedisStore_GlobMetacharactersAreLiteral(t *testing.T) {
+	container := startRedisContainer(t)
+	provider := setupRedisProvider(t, container)
+
+	t.Run("StoreNames", func(t *testing.T) {
+		tests := []struct {
+			name           string
+			literalStore   string
+			neighbourStore string
+		}{
+			{name: "Wildcard", literalStore: "*", neighbourStore: "other"},
+			{name: "Character class", literalStore: "[ab]", neighbourStore: "a"},
+			{name: "Question mark", literalStore: "?", neighbourStore: "a"},
+			{name: "Backslash", literalStore: `\`, neighbourStore: "other"},
+		}
+
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				require.NoError(t, provider.client.FlushDB(provider.ctx).Err())
+				provider.StoreValue(test.literalStore, "key", "literal")
+				provider.StoreValue(test.neighbourStore, "key", "neighbour")
+
+				values := provider.GetAllValues(test.literalStore, "")
+				assert.Equal(t, map[string]interface{}{"key": "literal"}, values)
+
+				provider.DeleteStore(test.literalStore)
+				_, found := provider.GetValue(test.literalStore, "key")
+				assert.False(t, found, "literal store should be deleted")
+				value, found := provider.GetValue(test.neighbourStore, "key")
+				require.True(t, found, "neighbouring store must not be deleted")
+				assert.Equal(t, "neighbour", value)
+			})
+		}
+	})
+
+	t.Run("RequestedKeyPrefixes", func(t *testing.T) {
+		tests := []struct {
+			name            string
+			literalPrefix   string
+			neighbourPrefix string
+		}{
+			{name: "Wildcard", literalPrefix: "prefix*", neighbourPrefix: "prefix-other"},
+			{name: "Character class", literalPrefix: "[ab]", neighbourPrefix: "a"},
+			{name: "Question mark", literalPrefix: "?", neighbourPrefix: "a"},
+			{name: "Backslash", literalPrefix: `\`, neighbourPrefix: "other"},
+		}
+
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				require.NoError(t, provider.client.FlushDB(provider.ctx).Err())
+				literalKey := test.literalPrefix + ".literal"
+				provider.StoreValue("test", literalKey, "literal")
+				provider.StoreValue("test", test.neighbourPrefix+".neighbour", "neighbour")
+
+				values := provider.GetAllValues("test", test.literalPrefix)
+				assert.Equal(t, map[string]interface{}{literalKey: "literal"}, values)
+			})
+		}
+	})
+
+	t.Run("ConfiguredKeyPrefixes", func(t *testing.T) {
+		tests := []struct {
+			name            string
+			literalPrefix   string
+			neighbourPrefix string
+		}{
+			{name: "Wildcard", literalPrefix: "tenant*", neighbourPrefix: "tenant-other"},
+			{name: "Character class", literalPrefix: "tenant[ab]", neighbourPrefix: "tenanta"},
+		}
+
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				require.NoError(t, provider.client.FlushDB(provider.ctx).Err())
+				t.Setenv("IMPOSTER_STORE_KEY_PREFIX", test.literalPrefix)
+				provider.StoreValue("test", "key", "literal")
+				neighbourKey := buildRedisKey("test", test.neighbourPrefix+".neighbour")
+				require.NoError(t, provider.client.Set(provider.ctx, neighbourKey, `"neighbour"`, 0).Err())
+
+				values := provider.GetAllValues("test", "")
+				assert.Equal(t, map[string]interface{}{"key": "literal"}, values)
+			})
+		}
+	})
+}
+
 func TestRedisStore_Expiration(t *testing.T) {
 	container := startRedisContainer(t)
 	provider := setupRedisProvider(t, container)
