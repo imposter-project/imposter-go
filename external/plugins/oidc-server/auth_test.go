@@ -380,6 +380,56 @@ func TestOIDCServer_handleAuthorizePost(t *testing.T) {
 	}
 }
 
+func TestOIDCServer_handleAuthorizePostRejectsStoredBcryptHash(t *testing.T) {
+	server := createTestOIDCServerForAuth()
+	hashedPassword, err := server.hashPassword("secret")
+	if err != nil {
+		t.Fatalf("Failed to hash password: %v", err)
+	}
+	server.config.Users[0].Password = hashedPassword
+
+	sessionID := "bcrypt-session-id"
+	server.sessions[sessionID] = &AuthSession{
+		ID:          sessionID,
+		ClientID:    "test-client",
+		RedirectURI: "http://localhost:8080/callback",
+		Scope:       "openid",
+		State:       "test-state",
+		ExpiresAt:   time.Now().Add(10 * time.Minute),
+	}
+
+	formData := url.Values{}
+	formData.Set("session_id", sessionID)
+	formData.Set("username", "alice")
+	formData.Set("password", hashedPassword)
+
+	resp := server.handleAuthorizePost(shared.HandlerRequest{
+		Method: "POST",
+		Path:   "/oidc/authorize",
+		Headers: map[string]string{
+			"Content-Type": "application/x-www-form-urlencoded",
+		},
+		Body: []byte(formData.Encode()),
+	})
+
+	if resp.StatusCode != 200 {
+		t.Errorf("Expected status code 200, got %d", resp.StatusCode)
+	}
+	if !strings.Contains(string(resp.Body), "Invalid username or password") {
+		t.Error("Expected invalid credentials error in login form")
+	}
+	if location := resp.Headers["Location"]; location != "" {
+		t.Errorf("Expected no redirect location, got %q", location)
+	}
+
+	server.mutex.RLock()
+	codeCount := len(server.codes)
+	server.mutex.RUnlock()
+	if codeCount != 0 {
+		t.Errorf("Expected no authorisation codes to be created, got %d", codeCount)
+	}
+}
+
 func TestOIDCServer_renderLoginForm_withServerBasePath(t *testing.T) {
 	config := getDefaultConfig()
 	server := &OIDCServer{
