@@ -1,13 +1,18 @@
 package openapi
 
-import "github.com/imposter-project/imposter-go/pkg/feature"
+import (
+	"os"
+	"strings"
+
+	"github.com/imposter-project/imposter-go/pkg/feature"
+)
 
 // Feature flags controlling how the underlying libopenapi document is
-// constructed. Both flags are read on first use of newOpenAPIParser.
+// constructed.
 //
-// File references default to on: this matches the historical behaviour
-// of the JVM engine, and resolving a local file imposes no new network
-// surface.
+// File references default to on for local specifications, matching the
+// historical behaviour of the JVM engine. Downloaded specifications require
+// an explicit opt-in because their contents are untrusted.
 //
 // Remote references default to off: the JVM engine does allow them by
 // default via setResolveFully(true), but outbound HTTP from a mock is
@@ -18,7 +23,7 @@ var (
 		Name:        "openapi.allowFileRefs",
 		EnvVar:      "IMPOSTER_OPENAPI_ALLOW_FILE_REFS",
 		Default:     true,
-		Description: "Allow OpenAPI $ref to resolve local file references.",
+		Description: "Allow OpenAPI $ref to resolve local file references. Downloaded specifications require an explicit true value.",
 	})
 	flagAllowRemoteRefs = feature.Register(feature.Flag{
 		Name:        "openapi.allowRemoteRefs",
@@ -27,3 +32,10 @@ var (
 		Description: "Allow OpenAPI $ref to resolve remote (http/https) references.",
 	})
 )
+
+func fileReferencesAllowed(downloadedSpec bool) bool {
+	if !downloadedSpec {
+		return feature.Bool(flagAllowFileRefs)
+	}
+	return strings.EqualFold(strings.TrimSpace(os.Getenv(flagAllowFileRefs.EnvVar)), "true")
+}

@@ -86,8 +86,10 @@ See [passthrough.md](./passthrough.md) for details on the feature.
 | Variable | Purpose | Default Value | Example |
 |----------|---------|---------------|---------|
 | `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR` | Default validation behavior | Context-dependent | `IMPOSTER_OPENAPI_VALIDATION_DEFAULT_BEHAVIOUR=fail` |
-| `IMPOSTER_OPENAPI_ALLOW_FILE_REFS` | Allow OpenAPI `$ref` to resolve local file references (relative to the spec file). | `true` | `IMPOSTER_OPENAPI_ALLOW_FILE_REFS=false` |
+| `IMPOSTER_OPENAPI_ALLOW_FILE_REFS` | Allow OpenAPI `$ref` to resolve local file references. Downloaded specifications require explicit opt-in. | `true` for local specifications; opt-in for downloaded specifications | `IMPOSTER_OPENAPI_ALLOW_FILE_REFS=true` |
 | `IMPOSTER_OPENAPI_ALLOW_REMOTE_REFS` | Allow OpenAPI `$ref` to resolve remote (http/https) references. | `false` | `IMPOSTER_OPENAPI_ALLOW_REMOTE_REFS=true` |
+
+Local specifications resolve file references relative to the specification file. Downloaded specifications disable file references unless this variable is explicitly `true`. When enabled, only relative references within the configuration directory are resolved; absolute paths, paths outside that directory and symbolic links that escape it are rejected.
 
 ## AWS Integration
 

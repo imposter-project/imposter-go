@@ -53,6 +53,8 @@ type Operation struct {
 type parserOptions struct {
 	stripServerPath          bool
 	externalReferenceBaseURL string
+	downloadedSpec           bool
+	fileReferenceRoot        string
 }
 
 type OpenAPIParser interface {
@@ -86,16 +88,31 @@ func newOpenAPIParser(specFile string, validate bool, opts parserOptions) (OpenA
 	// $ref resolution honours the feature flags and any configured
 	// external reference base URL.
 	//
-	// libopenapi drives file-ref resolution from BasePath (set to the
-	// spec file's directory so refs resolve relative to the spec, not
-	// the process cwd) and drives remote-ref resolution from BaseURL.
+	// libopenapi drives file-ref resolution from BasePath (the spec file's
+	// directory for local specs, or the approved configuration root for
+	// downloaded specs) and drives remote-ref resolution from BaseURL.
 	// The AllowRemoteReferences escape hatch forces construction of a
 	// remote filesystem even when no BaseURL has been supplied - this
 	// is what lets users opt into absolute http(s) $refs.
 	docCfg := &datamodel.DocumentConfiguration{}
-	if feature.Bool(flagAllowFileRefs) {
-		docCfg.BasePath = filepath.Dir(specFile)
+	if fileReferencesAllowed(opts.downloadedSpec) {
 		docCfg.SpecFilePath = specFile
+		if opts.downloadedSpec {
+			confinedFS, err := newConfinedFileSystem(opts.fileReferenceRoot)
+			if err != nil {
+				return nil, fmt.Errorf("cannot configure confined file references: %w", err)
+			}
+			docCfg.BasePath = confinedFS.root
+			docCfg.LocalFS = confinedFS
+			docCfg.AllowFileReferences = true
+
+			virtualDocumentPath := filepath.Join(confinedFS.root, filepath.Base(specFile))
+			if err := confinedFS.validateDocument(spec, virtualDocumentPath); err != nil {
+				return nil, fmt.Errorf("invalid file reference in downloaded specification: %w", err)
+			}
+		} else {
+			docCfg.BasePath = filepath.Dir(specFile)
+		}
 	} else {
 		logger.Debugf("OpenAPI file $ref resolution disabled (set %s=true to enable)", flagAllowFileRefs.EnvVar)
 	}
