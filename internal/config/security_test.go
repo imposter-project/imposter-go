@@ -106,3 +106,69 @@ resources:
 	require.Len(t, security.Conditions, 1)
 	require.Equal(t, StringMatcher("secret"), security.Conditions[0].RequestHeaders["X-Key"].Matcher)
 }
+
+func TestLoadConfig_WebSocketRootSecurity(t *testing.T) {
+	publicConfig := `plugin: websocket
+resources:
+  - path: /public
+    response:
+      content: public`
+	privateConfig := `plugin: websocket
+security:
+  default: Deny
+resources:
+  - path: /private
+    response:
+      content: private`
+
+	type configFile struct {
+		name    string
+		content string
+	}
+	tests := []struct {
+		name  string
+		files []configFile
+	}{
+		{
+			name: "public file before private file",
+			files: []configFile{
+				{name: "a-public-config.yaml", content: publicConfig},
+				{name: "b-private-config.yaml", content: privateConfig},
+			},
+		},
+		{
+			name: "private file before public file",
+			files: []configFile{
+				{name: "a-private-config.yaml", content: privateConfig},
+				{name: "b-public-config.yaml", content: publicConfig},
+			},
+		},
+		{
+			name: "public document before private document",
+			files: []configFile{
+				{name: "websocket-config.yaml", content: publicConfig + "\n---\n" + privateConfig},
+			},
+		},
+		{
+			name: "private document before public document",
+			files: []configFile{
+				{name: "websocket-config.yaml", content: privateConfig + "\n---\n" + publicConfig},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tempDir := t.TempDir()
+			for _, file := range tt.files {
+				err := os.WriteFile(filepath.Join(tempDir, file.name), []byte(file.content), 0644)
+				require.NoError(t, err)
+			}
+
+			configs, err := LoadConfig(tempDir, &ImposterConfig{})
+
+			require.Nil(t, configs)
+			require.EqualError(t, err, "cannot merge websocket configurations with different root security policies")
+		})
+	}
+}

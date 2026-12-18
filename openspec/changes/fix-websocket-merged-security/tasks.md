@@ -2,16 +2,16 @@
 
 ## 1. Guard WebSocket configuration merging
 
-- [ ] 1.1 Make `coalesceWebSocketConfigs` compare root security policies and return an error for differing policies, propagate the error through `LoadConfig`, and update existing callers; verify with `go test ./internal/config -run 'TestCoalesceWebSocketConfigs|TestMergeSystem'`.
+- [x] 1.1 Make `coalesceWebSocketConfigs` compare root security policies and return an error for differing policies, propagate the error through `LoadConfig`, and update existing callers; verify with `go test ./internal/config -run 'TestCoalesceWebSocketConfigs|TestMergeSystem'`.
 
 ## 2. Add merge regression tests
 
-- [ ] 2.1 Add unit tests proving differing root policies are rejected in both orders and identical policies still merge; verify with `go test ./internal/config -run TestCoalesceWebSocketConfigs`.
-- [ ] 2.2 Add `LoadConfig` tests for separate files and multiple YAML documents with public and private configurations in both orders; verify with `go test ./internal/config -run TestLoadConfig_WebSocketRootSecurity`.
+- [x] 2.1 Add unit tests proving differing root policies are rejected in both orders and identical policies still merge; verify with `go test ./internal/config -run TestCoalesceWebSocketConfigs`.
+- [x] 2.2 Add `LoadConfig` tests for separate files and multiple YAML documents with public and private configurations in both orders; verify with `go test ./internal/config -run TestLoadConfig_WebSocketRootSecurity`.
 
 ## 3. Verify the complete change
 
-- [ ] 3.1 Run `make fmt`, `make test` and `npx openspec validate --all --strict`; verify all three commands pass.
+- [x] 3.1 Run `make fmt`, `make test` and `npx openspec validate --all --strict`; verify all three commands pass.
 
 ## Workflow follow-up
 

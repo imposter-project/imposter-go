@@ -25,7 +25,8 @@ func TestCoalesceWebSocketConfigs_SingleConfigUnchanged(t *testing.T) {
 		{Plugin: "websocket", BasePath: "ws", Resources: []Resource{{}, {}}},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	require.Len(t, out, 1)
 	require.Equal(t, "websocket", out[0].Plugin)
@@ -38,7 +39,8 @@ func TestCoalesceWebSocketConfigs_NoWebSocketConfigs(t *testing.T) {
 		{Plugin: "soap", BasePath: "b"},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	require.Len(t, out, 2, "configs without any websocket plugin are returned as-is")
 	require.Equal(t, "a", out[0].BasePath)
@@ -52,11 +54,65 @@ func TestCoalesceWebSocketConfigs_MergesResourcesAcrossFiles(t *testing.T) {
 		{Plugin: "websocket", BasePath: "ws3", Resources: []Resource{{}, {}, {}}},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	require.Len(t, out, 1, "all websocket configs collapse into one")
 	require.Equal(t, "ws1", out[0].BasePath, "the merged config keeps the first one's position/identity")
 	require.Len(t, out[0].Resources, 6, "resources are the union of every websocket file")
+}
+
+func TestCoalesceWebSocketConfigs_RejectsDifferentRootSecurity(t *testing.T) {
+	public := Config{Plugin: "websocket", BasePath: "public"}
+	private := Config{
+		Plugin:   "websocket",
+		BasePath: "private",
+		Security: &SecurityConfig{Default: "Deny"},
+	}
+
+	tests := []struct {
+		name    string
+		configs []Config
+	}{
+		{name: "public before private", configs: []Config{public, private}},
+		{name: "private before public", configs: []Config{private, public}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := coalesceWebSocketConfigs(tt.configs)
+
+			require.Nil(t, out)
+			require.EqualError(t, err, "cannot merge websocket configurations with different root security policies")
+		})
+	}
+}
+
+func TestCoalesceWebSocketConfigs_MergesIdenticalRootSecurity(t *testing.T) {
+	newSecurity := func() *SecurityConfig {
+		return &SecurityConfig{
+			Default: "Deny",
+			Conditions: []SecurityCondition{
+				{
+					Effect: "Permit",
+					RequestHeaders: map[string]MatcherUnmarshaler{
+						"Authorization": {Matcher: StringMatcher("secret")},
+					},
+				},
+			},
+		}
+	}
+	in := []Config{
+		{Plugin: "websocket", BasePath: "ws1", Security: newSecurity(), Resources: []Resource{{}}},
+		{Plugin: "websocket", BasePath: "ws2", Security: newSecurity(), Resources: []Resource{{}}},
+	}
+
+	out, err := coalesceWebSocketConfigs(in)
+
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Len(t, out[0].Resources, 2)
+	require.Equal(t, newSecurity(), out[0].Security)
 }
 
 func TestCoalesceWebSocketConfigs_PreservesOrderAmongOtherPlugins(t *testing.T) {
@@ -67,7 +123,8 @@ func TestCoalesceWebSocketConfigs_PreservesOrderAmongOtherPlugins(t *testing.T) 
 		{Plugin: "websocket", BasePath: "ws2", Resources: []Resource{{}, {}}},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	// rest configs are untouched and keep their relative order; the merged
 	// websocket config stays where the first websocket config was (index 1).
@@ -95,7 +152,8 @@ func TestCoalesceWebSocketConfigs_MergesInterceptorsAndSchedules(t *testing.T) {
 		},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Interceptors, 3, "interceptors from every websocket file are merged")
@@ -116,7 +174,8 @@ func TestCoalesceWebSocketConfigs_MergesSystemStoresFromEachFile(t *testing.T) {
 		},
 	}
 
-	out := coalesceWebSocketConfigs(in)
+	out, err := coalesceWebSocketConfigs(in)
+	require.NoError(t, err)
 
 	require.Len(t, out, 1)
 	require.NotNil(t, out[0].System)
