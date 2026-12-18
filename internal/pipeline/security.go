@@ -64,6 +64,26 @@ func isConditionSatisfied(
 	return score >= 0
 }
 
+// EnforceRootSecurity evaluates a configuration's root security section and
+// rejects the request with status 401 when it is not permitted. It returns true
+// if the request was rejected.
+func EnforceRootSecurity(
+	cfg *config.Config,
+	imposterConfig *config.ImposterConfig,
+	exch *exchange.Exchange,
+	respProc response.Processor,
+	processResp ResponseHandler,
+) bool {
+	var systemNamespaces map[string]string
+	if cfg.System != nil {
+		systemNamespaces = cfg.System.XMLNamespaces
+	}
+	if processResp == nil {
+		processResp = defaultProcessResponse
+	}
+	return enforceSecurity(cfg.Security, exch, nil, systemNamespaces, imposterConfig, respProc, processResp)
+}
+
 // enforceSecurity evaluates the security section, if any, and rejects the
 // request with status 401 when it is not permitted. It returns true if the
 // request was rejected.
