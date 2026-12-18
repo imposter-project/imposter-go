@@ -82,6 +82,18 @@ func TestOIDCServer_authenticateUser(t *testing.T) {
 			want:     &server.config.Users[1],
 		},
 		{
+			name:     "incorrect bcrypt password",
+			username: "bob",
+			password: "wrong-password",
+			want:     nil,
+		},
+		{
+			name:     "stored bcrypt hash rejected as password",
+			username: "bob",
+			password: server.config.Users[1].Password,
+			want:     nil,
+		},
+		{
 			name:     "invalid password",
 			username: "alice",
 			password: "wrong-password",
@@ -120,6 +132,24 @@ func TestOIDCServer_authenticateUser(t *testing.T) {
 				t.Errorf("authenticateUser() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestOIDCServer_authenticateUserWithGeneratedBcryptHash(t *testing.T) {
+	server := createTestOIDCServer()
+	const originalPassword = "generated-secret"
+
+	hashedPassword, err := server.hashPassword(originalPassword)
+	if err != nil {
+		t.Fatalf("Failed to hash password: %v", err)
+	}
+	server.config.Users[1].Password = hashedPassword
+
+	if got := server.authenticateUser("bob", originalPassword); got == nil {
+		t.Error("Expected the original password to authenticate")
+	}
+	if got := server.authenticateUser("bob", hashedPassword); got != nil {
+		t.Error("Expected the stored bcrypt hash to be rejected as a password")
 	}
 }
 

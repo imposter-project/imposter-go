@@ -32,7 +32,7 @@ If `bcrypt.Cost` returns an error, treat the configured value as plaintext and c
 
 ### Add focused regression tests
 
-Extend the existing table-driven authentication tests in `users_test.go` with a case that submits Bob's complete stored bcrypt hash and expects no authenticated user. Retain cases proving that the original bcrypt password and a plaintext password still authenticate, and add an incorrect-password case for the bcrypt user. Generate a fresh bcrypt hash in a separate test rather than relying only on the fixed fixture, so the regression test also covers the current hash format produced by `hashPassword`.
+Extend the existing table-driven authentication tests in `users_test.go` with a case that submits Bob's complete stored bcrypt hash and expects no authenticated user. Retain cases proving that the original bcrypt password and a plaintext password still authenticate, and add an incorrect-password case for the bcrypt user. Generate a fresh bcrypt hash in a separate test rather than relying only on the fixed fixture, so the regression test also covers the current hash format produced by `hashPassword`. Add a `handleAuthorizePost` test in `auth_test.go` to verify the observable login behaviour: submitting the stored hash returns the invalid-credentials form, no redirect location and no authorisation code.
 
 ## Risks / Trade-offs
 

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/subtle"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -10,14 +12,16 @@ func (o *OIDCServer) authenticateUser(username, password string) *User {
 		return nil
 	}
 
-	// For simplicity, we're doing plain text comparison
-	// In production, passwords should be hashed with bcrypt
-	if user.Password == password {
-		return user
+	// Valid bcrypt hashes must only be verified against the original password.
+	if _, err := bcrypt.Cost([]byte(user.Password)); err == nil {
+		if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err == nil {
+			return user
+		}
+		return nil
 	}
 
-	// Also check if the stored password is bcrypt hashed
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err == nil {
+	// Treat values that are not valid bcrypt hashes as plaintext.
+	if subtle.ConstantTimeCompare([]byte(user.Password), []byte(password)) == 1 {
 		return user
 	}
 
