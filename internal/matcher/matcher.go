@@ -235,7 +235,9 @@ func matchBodyCondition(body []byte, condition config.BodyMatchCondition, system
 	return condition.Match(string(body))
 }
 
-// FindBestMatch finds the best matching resource from a list of matches
+// FindBestMatch finds the best matching resource from a list of matches.
+// Configured resources take precedence over runtime-generated fallbacks,
+// regardless of score. Scores and wildcard state compare matches within each group.
 func FindBestMatch(matches []MatchResult) (best MatchResult, tie bool) {
 	if len(matches) == 0 {
 		return MatchResult{}, false
@@ -245,19 +247,21 @@ func FindBestMatch(matches []MatchResult) (best MatchResult, tie bool) {
 	tie = false
 
 	for _, m := range matches[1:] {
+		if best.RuntimeGenerated != m.RuntimeGenerated {
+			if best.RuntimeGenerated {
+				best = m
+				tie = false
+			}
+			continue
+		}
+
 		// If scores are equal, prefer non-wildcard matches
 		if m.Score == best.Score {
 			if best.Wildcard && !m.Wildcard {
 				best = m
 				tie = false
 			} else if best.Wildcard == m.Wildcard {
-				// If both wildcard states are equal, prefer the one that is not runtime-generated
-				if best.RuntimeGenerated && !m.RuntimeGenerated {
-					best = m
-					tie = false
-				} else if best.RuntimeGenerated == m.RuntimeGenerated {
-					tie = true
-				}
+				tie = true
 			}
 		} else if m.Score > best.Score {
 			best = m
