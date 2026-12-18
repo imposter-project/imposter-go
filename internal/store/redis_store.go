@@ -65,7 +65,8 @@ func (p *RedisStoreProvider) StoreValue(storeName, key string, value interface{}
 
 func (p *RedisStoreProvider) GetAllValues(storeName, keyPrefix string) map[string]interface{} {
 	keyPrefix = applyKeyPrefix(keyPrefix)
-	searchPattern := buildRedisKey(storeName, keyPrefix) + "*"
+	namespace := buildRedisKey(storeName, keyPrefix)
+	searchPattern := escapeRedisGlob(namespace) + "*"
 	items := make(map[string]interface{})
 
 	var cursor uint64
@@ -76,7 +77,7 @@ func (p *RedisStoreProvider) GetAllValues(storeName, keyPrefix string) map[strin
 			return nil
 		}
 
-		for _, redisKey := range keys {
+		for _, redisKey := range filterRedisKeysByNamespace(keys, namespace) {
 			val, err := p.client.Get(p.ctx, redisKey).Result()
 			if err != nil {
 				logger.Errorf("failed to get item %s: %v", redisKey, err)
@@ -111,7 +112,8 @@ func (p *RedisStoreProvider) DeleteValue(storeName, key string) {
 }
 
 func (p *RedisStoreProvider) DeleteStore(storeName string) {
-	searchPattern := buildRedisKey(storeName, "*")
+	namespace := buildRedisKey(storeName, "")
+	searchPattern := escapeRedisGlob(namespace) + "*"
 
 	// Use SCAN instead of KEYS for better performance
 	var cursor uint64
@@ -122,6 +124,7 @@ func (p *RedisStoreProvider) DeleteStore(storeName string) {
 			return
 		}
 
+		keys = filterRedisKeysByNamespace(keys, namespace)
 		if len(keys) > 0 {
 			err = p.client.Del(p.ctx, keys...).Err()
 			if err != nil {
@@ -139,6 +142,30 @@ func (p *RedisStoreProvider) DeleteStore(storeName string) {
 // buildRedisKey creates a Redis key from store name and key
 func buildRedisKey(storeName, key string) string {
 	return storeName + ":" + key
+}
+
+var redisGlobEscaper = strings.NewReplacer(
+	`\`, `\\`,
+	`*`, `\*`,
+	`?`, `\?`,
+	`[`, `\[`,
+	`]`, `\]`,
+)
+
+// escapeRedisGlob escapes Redis glob metacharacters in literal text.
+func escapeRedisGlob(value string) string {
+	return redisGlobEscaper.Replace(value)
+}
+
+// filterRedisKeysByNamespace retains only keys within the literal namespace.
+func filterRedisKeysByNamespace(keys []string, namespace string) []string {
+	filtered := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if strings.HasPrefix(key, namespace) {
+			filtered = append(filtered, key)
+		}
+	}
+	return filtered
 }
 
 // extractKeyFromRedisKey extracts the original key from a Redis key
