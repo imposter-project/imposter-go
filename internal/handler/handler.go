@@ -1,18 +1,19 @@
 package handler
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"strings"
 
-	"github.com/imposter-project/imposter-go/internal/matcher"
-
 	"github.com/imposter-project/imposter-go/internal/config"
 	"github.com/imposter-project/imposter-go/internal/exchange"
-	"github.com/imposter-project/imposter-go/internal/template"
-	"github.com/imposter-project/imposter-go/pkg/logger"
-
+	"github.com/imposter-project/imposter-go/internal/matcher"
+	"github.com/imposter-project/imposter-go/internal/pipeline"
 	"github.com/imposter-project/imposter-go/internal/response"
 	"github.com/imposter-project/imposter-go/internal/store"
+	"github.com/imposter-project/imposter-go/internal/template"
+	"github.com/imposter-project/imposter-go/pkg/logger"
 	"github.com/imposter-project/imposter-go/plugin"
 )
 
@@ -39,11 +40,6 @@ func HandleRequest(imposterConfig *config.ImposterConfig, w http.ResponseWriter,
 	requestStore := store.NewRequestStore()
 	responseState := response.NewResponseState()
 
-	// Handle system endpoints
-	if handleSystemEndpoint(w, req) {
-		return
-	}
-
 	body, err := matcher.GetRequestBody(req)
 	if err != nil {
 		responseState.StatusCode = http.StatusBadRequest
@@ -58,6 +54,22 @@ func HandleRequest(imposterConfig *config.ImposterConfig, w http.ResponseWriter,
 
 	exch := exchange.NewExchange(req, body, requestStore, responseState)
 	exch.ResponseWriter = w
+
+	if isSystemEndpoint(req.URL.Path) {
+		for _, plg := range plugins {
+			cfg := plg.GetConfig()
+			responseProc := response.NewProcessor(imposterConfig, cfg.ConfigDir)
+			if pipeline.EnforceRootSecurity(cfg, imposterConfig, exch, responseProc, nil) {
+				responseState.WriteToResponseWriter(w)
+				return
+			}
+		}
+
+		// Form parsing during security evaluation consumes the request body.
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		handleSystemEndpoint(w, req)
+		return
+	}
 
 	for _, plg := range plugins {
 		responseProc := response.NewProcessor(imposterConfig, plg.GetConfig().ConfigDir)
@@ -103,15 +115,16 @@ func HandleRequest(imposterConfig *config.ImposterConfig, w http.ResponseWriter,
 	responseState.WriteToResponseWriter(w)
 }
 
+// isSystemEndpoint reports whether the path is handled by Imposter itself.
+func isSystemEndpoint(path string) bool {
+	return strings.HasPrefix(path, "/system/store") || path == "/system/status"
+}
+
 // handleSystemEndpoint handles system-level endpoints like /system/store and /system/status
-func handleSystemEndpoint(w http.ResponseWriter, r *http.Request) bool {
-	switch {
-	case strings.HasPrefix(r.URL.Path, "/system/store"):
+func handleSystemEndpoint(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/system/store") {
 		HandleStoreRequest(w, r)
-		return true
-	case r.URL.Path == "/system/status":
-		handleStatusRequest(w, r)
-		return true
+		return
 	}
-	return false
+	handleStatusRequest(w, r)
 }

@@ -94,7 +94,7 @@ func RunPipeline(
 	}
 
 	// Root-level security applies to every request reaching this configuration
-	if enforceSecurity(cfg.Security, exch, nil, systemNamespaces, imposterConfig, respProc, processResp) {
+	if EnforceRootSecurity(cfg, imposterConfig, exch, respProc, processResp) {
 		return
 	}
 
