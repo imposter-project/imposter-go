@@ -6,6 +6,7 @@ import (
 	"os"
 	urlpath "path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -197,12 +198,13 @@ func LoadConfig(configDir string, imposterConfig *ImposterConfig) ([]Config, err
 		return nil, err
 	}
 
-	return coalesceWebSocketConfigs(configs), nil
+	return coalesceWebSocketConfigs(configs)
 }
 
 // coalesceWebSocketConfigs merges every 'websocket' config into a single
 // config, preserving the position of the first one and leaving all other
-// plugins untouched.
+// plugins untouched. It returns an error when their root security policies
+// differ, because one merged config cannot preserve each origin's policy.
 //
 // A websocket connection is multiplexed over one long-lived connection owned by
 // a single plugin instance: the first plugin whose path matches the upgrade
@@ -211,8 +213,10 @@ func LoadConfig(configDir string, imposterConfig *ImposterConfig) ([]Config, err
 // silently drop all but the first file's resources (and its 'on: open'
 // schedule). Merging is safe because, by this point, the loader has already
 // rewritten each resource's referenced files relative to the shared root
-// ConfigDir, so resources from different files resolve correctly.
-func coalesceWebSocketConfigs(configs []Config) []Config {
+// ConfigDir, so resources from different files resolve correctly. Root security
+// policies must be absent or identical so the first config's policy applies
+// equivalently to every merged resource.
+func coalesceWebSocketConfigs(configs []Config) ([]Config, error) {
 	firstIdx := -1
 	var result []Config
 	for i := range configs {
@@ -227,12 +231,15 @@ func coalesceWebSocketConfigs(configs []Config) []Config {
 			continue
 		}
 		base := &result[firstIdx]
+		if !reflect.DeepEqual(base.Security, cfg.Security) {
+			return nil, fmt.Errorf("cannot merge websocket configurations with different root security policies")
+		}
 		base.Resources = append(base.Resources, cfg.Resources...)
 		base.Interceptors = append(base.Interceptors, cfg.Interceptors...)
 		base.Schedules = append(base.Schedules, cfg.Schedules...)
 		mergeSystem(base, cfg.System)
 	}
-	return result
+	return result, nil
 }
 
 // mergeSystem folds an additional config's System block - its preloaded stores
