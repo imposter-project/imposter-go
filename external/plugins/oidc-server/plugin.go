@@ -100,7 +100,6 @@ func (o *OIDCServer) Configure(cfg shared.ExternalConfig) (shared.PluginCapabili
 		}
 		o.config = config
 		o.logger.Info("OIDC server configured from plugin config block", "users", len(config.Users), "clients", len(config.Clients))
-		o.logger.Trace("using OIDC configuration", "config", lwConfig.PluginConfig)
 	}
 
 	if o.config == nil {
