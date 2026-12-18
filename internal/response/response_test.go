@@ -177,6 +177,11 @@ func TestProcessResponse(t *testing.T) {
 	err = os.WriteFile(tmpDir+"/"+testDirPath+"/index.html", []byte("index file content"), 0644)
 	assert.NoError(t, err)
 
+	// Create a sibling file that directory responses must not expose
+	siblingFileContent := "sibling config must not be served"
+	err = os.WriteFile(tmpDir+"/imposter-config.yaml", []byte(siblingFileContent), 0644)
+	assert.NoError(t, err)
+
 	// Create a subdirectory with an index.html file
 	err = os.MkdirAll(tmpDir+"/"+testDirPath+"/subdir", 0755)
 	assert.NoError(t, err)
@@ -328,6 +333,18 @@ func TestProcessResponse(t *testing.T) {
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "Invalid file path",
 			requestPath:    "/api/responses/../../../etc/passwd",
+			requestMatcher: &config.RequestMatcher{
+				Path: "/api/responses/*",
+			},
+		},
+		{
+			name: "encoded parent segment cannot read sibling of response directory",
+			response: config.Response{
+				Dir: testDirPath,
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "Invalid file path",
+			requestPath:    "/api/responses/%2E%2E/imposter-config.yaml",
 			requestMatcher: &config.RequestMatcher{
 				Path: "/api/responses/*",
 			},

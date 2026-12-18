@@ -132,6 +132,14 @@ func processResponse(
 			requestSpecificPath += defaultIndexFile
 		}
 
+		// Validate the request-derived path against the configured response directory
+		responseDir := filepath.Join(fileBaseDir, resp.Dir)
+		if _, err := utils.ValidatePath(requestSpecificPath, responseDir); err != nil {
+			rs.StatusCode = http.StatusInternalServerError
+			rs.Body = []byte("Invalid file path")
+			return
+		}
+
 		// Set the response file path relative to the config directory
 		respFile = filepath.Join(resp.Dir, requestSpecificPath)
 		logger.Debugf("using directory-based response file: %s", respFile)
