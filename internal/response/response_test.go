@@ -177,6 +177,11 @@ func TestProcessResponse(t *testing.T) {
 	err = os.WriteFile(tmpDir+"/"+testDirPath+"/index.html", []byte("index file content"), 0644)
 	assert.NoError(t, err)
 
+	// Create a sibling file that directory responses must not expose
+	siblingFileContent := "sibling config must not be served"
+	err = os.WriteFile(tmpDir+"/imposter-config.yaml", []byte(siblingFileContent), 0644)
+	assert.NoError(t, err)
+
 	// Create a subdirectory with an index.html file
 	err = os.MkdirAll(tmpDir+"/"+testDirPath+"/subdir", 0755)
 	assert.NoError(t, err)
@@ -333,6 +338,18 @@ func TestProcessResponse(t *testing.T) {
 			},
 		},
 		{
+			name: "encoded parent segment cannot read sibling of response directory",
+			response: config.Response{
+				Dir: testDirPath,
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "Invalid file path",
+			requestPath:    "/api/responses/%2E%2E/imposter-config.yaml",
+			requestMatcher: &config.RequestMatcher{
+				Path: "/api/responses/*",
+			},
+		},
+		{
 			name: "directory traversal attempt with encoded characters is blocked",
 			response: config.Response{
 				Dir: testDirPath,
@@ -357,7 +374,8 @@ func TestProcessResponse(t *testing.T) {
 			requestStore := store.NewRequestStore()
 			imposterConfig := &config.ImposterConfig{}
 			exch := exchange.NewExchange(req, nil, requestStore, rs)
-			processResponse(exch, tt.requestMatcher, &tt.response, tmpDir, imposterConfig)
+			respProc := NewProcessor(imposterConfig, tmpDir)
+			respProc(exch, tt.requestMatcher, &tt.response)
 
 			assert.Equal(t, tt.expectedStatus, rs.StatusCode)
 			if tt.expectedBody != "" {
