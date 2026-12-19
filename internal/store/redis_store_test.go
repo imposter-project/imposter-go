@@ -360,22 +360,68 @@ func TestRedisStore_DeleteStoreKeyPrefixIsolation(t *testing.T) {
 
 	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "beta")
 	provider.StoreValue("shared", "b1", "beta-one")
+	provider.StoreValue("shared", "b2", "beta-two")
 
-	// Whole-store deletion through the beta instance must only remove
-	// keys within the beta namespace
+	// Whole-store deletion through the alpha instance must only remove
+	// keys within the alpha namespace
+	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "alpha")
 	provider.DeleteStore("shared")
 
-	remaining := provider.client.Exists(provider.ctx, "shared:beta.b1").Val()
-	assert.Zero(t, remaining, "beta key should be deleted")
+	remaining := provider.client.Exists(provider.ctx, "shared:alpha.a1", "shared:alpha.a2").Val()
+	assert.Zero(t, remaining, "alpha keys should be deleted")
 
-	intact := provider.client.Exists(provider.ctx, "shared:alpha.a1", "shared:alpha.a2").Val()
-	assert.Equal(t, int64(2), intact, "alpha keys should be intact after deletion via another prefix")
+	intact := provider.client.Exists(provider.ctx, "shared:beta.b1", "shared:beta.b2").Val()
+	assert.Equal(t, int64(2), intact, "beta keys should be intact after deletion via another prefix")
 
-	// The alpha values should still be retrievable by the alpha instance
-	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "alpha")
-	val, found := provider.GetValue("shared", "a1")
-	assert.True(t, found)
-	assert.Equal(t, "alpha-one", val)
+	// The beta values should still be retrievable by the beta instance
+	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "beta")
+	for _, test := range []struct {
+		key      string
+		expected string
+	}{
+		{"b1", "beta-one"},
+		{"b2", "beta-two"},
+	} {
+		val, found := provider.GetValue("shared", test.key)
+		assert.True(t, found)
+		assert.Equal(t, test.expected, val)
+	}
+}
+
+func TestRedisStore_DeleteStoreGlobPrefixIsolation(t *testing.T) {
+	container := startRedisContainer(t)
+	provider := setupRedisProvider(t, container)
+
+	// A configured key prefix containing glob metacharacters must be
+	// treated literally: deleting through it must not remove keys whose
+	// prefixes merely match the unescaped pattern
+	for _, test := range []struct {
+		name      string
+		prefix    string
+		other     string
+	}{
+		{"Asterisk", "tenant*", "tenantx"},
+		{"CharacterClass", "tenant[ab]", "tenanta"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			provider.client.FlushDB(provider.ctx)
+
+			t.Setenv("IMPOSTER_STORE_KEY_PREFIX", test.prefix)
+			provider.StoreValue("store", "k1", "metachar-one")
+
+			t.Setenv("IMPOSTER_STORE_KEY_PREFIX", test.other)
+			provider.StoreValue("store", "k2", "other-two")
+
+			t.Setenv("IMPOSTER_STORE_KEY_PREFIX", test.prefix)
+			provider.DeleteStore("store")
+
+			deleted := provider.client.Exists(provider.ctx, "store:"+test.prefix+".k1").Val()
+			assert.Zero(t, deleted, "keys in the metacharacter prefix should be deleted")
+
+			intact := provider.client.Exists(provider.ctx, "store:"+test.other+".k2").Val()
+			assert.Equal(t, int64(1), intact, "keys matching the unescaped glob should be unaffected")
+		})
+	}
 }
 
 func TestRedisStore_StoreIsolation(t *testing.T) {

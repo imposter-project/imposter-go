@@ -2,7 +2,7 @@
 
 ## 1. Scope Redis whole-store deletion to the configured key prefix
 
-- [x] 1.1 In `internal/store/redis_store.go`, build the `DeleteStore` namespace as `buildRedisKey(storeName, applyKeyPrefix(""))` so it is `storeName:<prefix>.` when `IMPOSTER_STORE_KEY_PREFIX` is set and `storeName:` otherwise (verify: `go test -tags integration ./internal/store/ -run TestRedisStore_DeleteStore` passes with and without a prefix configured)
+- [x] 1.1 In `internal/store/redis_store.go`, build the `DeleteStore` namespace as `buildRedisKey(storeName, applyKeyPrefix(""))` so it is `storeName:<prefix>.` when `IMPOSTER_STORE_KEY_PREFIX` is set and `storeName:` otherwise (verify: `go test -tags integration ./internal/store/ -run 'TestRedisStore_DeleteStoreKeyPrefixIsolation|TestRedisStore_StoreIsolation'` passes, covering both the prefixed and unprefixed cases)
 - [x] 1.2 Continue to escape the namespace with `escapeRedisGlob` for the SCAN pattern and verify each key with `filterRedisKeysByNamespace` before `DEL` (verify: existing namespace-isolation integration tests remain green)
 
 ## 2. Regression tests
