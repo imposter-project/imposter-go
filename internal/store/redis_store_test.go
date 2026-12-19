@@ -348,6 +348,36 @@ func TestRedisStore_KeyPrefix(t *testing.T) {
 	os.Unsetenv("IMPOSTER_STORE_KEY_PREFIX")
 }
 
+func TestRedisStore_DeleteStoreKeyPrefixIsolation(t *testing.T) {
+	container := startRedisContainer(t)
+	provider := setupRedisProvider(t, container)
+
+	// Simulate two instances sharing a Redis database and store name,
+	// each configured with a different key prefix
+	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "alpha")
+	provider.StoreValue("shared", "a1", "alpha-one")
+	provider.StoreValue("shared", "a2", "alpha-two")
+
+	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "beta")
+	provider.StoreValue("shared", "b1", "beta-one")
+
+	// Whole-store deletion through the beta instance must only remove
+	// keys within the beta namespace
+	provider.DeleteStore("shared")
+
+	remaining := provider.client.Exists(provider.ctx, "shared:beta.b1").Val()
+	assert.Zero(t, remaining, "beta key should be deleted")
+
+	intact := provider.client.Exists(provider.ctx, "shared:alpha.a1", "shared:alpha.a2").Val()
+	assert.Equal(t, int64(2), intact, "alpha keys should be intact after deletion via another prefix")
+
+	// The alpha values should still be retrievable by the alpha instance
+	t.Setenv("IMPOSTER_STORE_KEY_PREFIX", "alpha")
+	val, found := provider.GetValue("shared", "a1")
+	assert.True(t, found)
+	assert.Equal(t, "alpha-one", val)
+}
+
 func TestRedisStore_StoreIsolation(t *testing.T) {
 	container := startRedisContainer(t)
 	provider := setupRedisProvider(t, container)
@@ -381,4 +411,10 @@ func TestRedisStore_InvalidConnection(t *testing.T) {
 	provider.StoreValue("test", "key", "value")
 	_, found := provider.GetValue("test", "key")
 	assert.False(t, found, "expected operation to fail with invalid connection")
+
+	// DeleteStore should fail gracefully on a scan error, returning early
+	// without panicking
+	assert.NotPanics(t, func() {
+		provider.DeleteStore("test")
+	})
 }

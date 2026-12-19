@@ -112,7 +112,10 @@ func (p *RedisStoreProvider) DeleteValue(storeName, key string) {
 }
 
 func (p *RedisStoreProvider) DeleteStore(storeName string) {
-	namespace := buildRedisKey(storeName, "")
+	// Scope deletion to this instance's namespace, including the configured
+	// key prefix, so instances sharing a Redis database and store name with
+	// different prefixes do not delete each other's keys
+	namespace := buildRedisKey(storeName, applyKeyPrefix(""))
 	searchPattern := escapeRedisGlob(namespace) + "*"
 
 	// Use SCAN instead of KEYS for better performance
