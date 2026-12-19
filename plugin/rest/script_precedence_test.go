@@ -213,6 +213,21 @@ func TestHandler_ScriptHeadersBeatConfigHeadersIgnoringCase(t *testing.T) {
 	}
 }
 
+// TestHandler_ScriptHeaderRemovalAllowsConfigHeader checks that a header
+// removed by a script with null lets the configured header of the same name
+// apply, through the full script and response processing pipeline.
+func TestHandler_ScriptHeaderRemovalAllowsConfigHeader(t *testing.T) {
+	rs := runScriptPrecedenceRequest(t,
+		`respond().withHeader("X-Shared", "script").withHeader("X-Shared", null)`,
+		&config.Response{Headers: map[string]string{"X-Shared": "config"}},
+		nil,
+	)
+
+	if rs.Headers["X-Shared"] != "config" {
+		t.Errorf("Expected configured header to apply after script removal, got %q", rs.Headers["X-Shared"])
+	}
+}
+
 // TestHandler_ScriptContentIsTemplated checks that script-set content passes
 // through the template processor when the response configuration enables
 // templating.

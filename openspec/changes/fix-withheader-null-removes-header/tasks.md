@@ -12,8 +12,8 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `make fmt` and `make test` with the full suite green (no formatting diffs)
-- [ ] 3.2 Run `npx openspec validate --all --strict` with zero failures
+- [x] 3.1 Run `make fmt` and `make test` with the full suite green (no formatting diffs)
+- [x] 3.2 Run `npx openspec validate --all --strict` with zero failures
 
 ## Workflow follow-up
 

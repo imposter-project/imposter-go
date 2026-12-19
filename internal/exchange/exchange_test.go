@@ -80,6 +80,17 @@ func TestResponseState_RemoveHeader(t *testing.T) {
 	assert.False(t, rs.IsHeaderExplicit("X-Custom"))
 }
 
+func TestResponseState_RemoveHeader_IgnoringCase(t *testing.T) {
+	rs := &ResponseState{}
+	rs.SetHeader("x-custom", "value")
+
+	rs.RemoveHeader("X-Custom")
+
+	assert.Empty(t, rs.Headers)
+	assert.False(t, rs.IsHeaderExplicit("x-custom"))
+	assert.False(t, rs.IsHeaderExplicit("X-Custom"))
+}
+
 func TestResponseState_RemoveHeader_NoOp(t *testing.T) {
 	rs := &ResponseState{Headers: map[string]string{}}
 

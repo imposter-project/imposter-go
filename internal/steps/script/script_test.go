@@ -494,6 +494,59 @@ func TestExecuteScriptStep(t *testing.T) {
 			},
 		},
 		{
+			name: "response builder withHeader empty string sets header",
+			step: config.Step{
+				Type: config.ScriptStepType,
+				Lang: "javascript",
+				Code: `
+					respond()
+						.withHeader("X-A", "")
+				`,
+			},
+			setupExch: func() *exchange.Exchange {
+				req, _ := http.NewRequest("GET", "/test", nil)
+				return &exchange.Exchange{
+					Request: &exchange.RequestContext{
+						Request: req,
+						Body:    []byte{},
+					},
+				}
+			},
+			validate: func(t *testing.T, rs *exchange.ResponseState) {
+				assert.Equal(t, "", rs.Headers["X-A"])
+				assert.True(t, rs.IsHeaderExplicit("X-A"))
+			},
+			reqMatcher: &config.RequestMatcher{
+				Path: "/test",
+			},
+		},
+		{
+			name: "response builder withHeader number stringifies value",
+			step: config.Step{
+				Type: config.ScriptStepType,
+				Lang: "javascript",
+				Code: `
+					respond()
+						.withHeader("X-A", 42)
+				`,
+			},
+			setupExch: func() *exchange.Exchange {
+				req, _ := http.NewRequest("GET", "/test", nil)
+				return &exchange.Exchange{
+					Request: &exchange.RequestContext{
+						Request: req,
+						Body:    []byte{},
+					},
+				}
+			},
+			validate: func(t *testing.T, rs *exchange.ResponseState) {
+				assert.Equal(t, "42", rs.Headers["X-A"])
+			},
+			reqMatcher: &config.RequestMatcher{
+				Path: "/test",
+			},
+		},
+		{
 			name: "response builder with failure - EmptyResponse",
 			step: config.Step{
 				Type: config.ScriptStepType,

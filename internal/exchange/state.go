@@ -81,10 +81,16 @@ func (rs *ResponseState) IsHeaderExplicit(name string) bool {
 }
 
 // RemoveHeader removes a header and clears its explicit flag so that a
-// configured response header can apply as a fallback.
+// configured response header can apply as a fallback. Header names are
+// matched canonically, so a header set under one casing is removed when
+// named under another.
 func (rs *ResponseState) RemoveHeader(name string) {
-	delete(rs.Headers, name)
 	canonical := http.CanonicalHeaderKey(name)
+	for key := range rs.Headers {
+		if http.CanonicalHeaderKey(key) == canonical {
+			delete(rs.Headers, key)
+		}
+	}
 	if rs.explicitHeaders != nil {
 		delete(rs.explicitHeaders, canonical)
 	}

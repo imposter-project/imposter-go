@@ -20,7 +20,7 @@ See proposal.md - Why. `withHeader` in `internal/steps/script/respond.go` was de
 ## Decisions
 
 - Change `withHeader` to take `goja.FunctionCall` and inspect `call.Argument(1)` with `goja.IsNull` and `goja.IsUndefined`. Alternative considered: keep the `string` signature and treat an empty string as removal — rejected because an explicit empty value is a legitimate header value, and the coercion already destroys the distinction between `null` and `""`.
-- Add `RemoveHeader` to `ResponseState`, deleting the header from the headers map and clearing its canonical explicit flag. Alternative considered: only deleting from the map — rejected because a stale explicit flag would block the configured fallback that removal is meant to allow.
+- Add `RemoveHeader` to `ResponseState`, deleting the header from the headers map and clearing its canonical explicit flag. Alternative considered: only deleting from the map — rejected because a stale explicit flag would block the configured fallback that removal is meant to allow. The map deletion also matches header names canonically, since `SetHeader` stores the name as given: deleting only the exact string would leave a header set under a different casing behind.
 - Guard the explicit-flag deletion on a nil map, mirroring the existing nil handling in `SetHeader` and `ClearExplicitFlags`.
 
 ## Risks / Trade-offs
