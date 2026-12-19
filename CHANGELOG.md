@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.22.2] - 2026-12-19
+### Changed
+- build(deps): bump github.com/klauspost/compress from 1.18.7 to 1.20.2
+- build(deps): bump go.opentelemetry.io/otel/trace from 1.44.0 to 1.47.0
+- build(deps): bump the go-minor-and-patch group across 1 directory with 9 updates
+- build(deps): update pyyaml requirement
+
+### Fixed
+- fix: confine directory responses to response directory
+- fix: confine downloaded OpenAPI file references
+- fix: correct security, path matching, rate limit and no-content bugs (#152)
+- fix: enforce root security on system endpoints (#174)
+- fix: isolate Redis store scan namespaces
+- fix: prefer configured resources over generated fallbacks
+- fix: prevent OIDC secrets appearing in logs
+- fix: reject OIDC bcrypt hashes as passwords
+- fix: reject unsafe WebSocket security merges
+
 ## [5.22.1] - 2026-12-13
 ### Changed
 - build(deps): bump github.com/aws/aws-lambda-go from 1.54.0 to 1.55.0 in the go-minor-and-patch group
