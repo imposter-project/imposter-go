@@ -209,3 +209,10 @@ Expected response (HTTP 400):
   that rely on the default (unqualified) form will be rejected.
 - Validation is fail-soft: if the WSDL schemas cannot be compiled, a warning is
   logged and the mock continues to serve requests without validation.
+- WS-SecurityPolicy requirements are not covered by XSD validation. In issue
+  [#718](https://github.com/imposter-project/imposter/issues/718),
+  `sp:EndorsingSupportingTokens` requires a SOAP `<Header>` through policy rather
+  than the message schema. To enforce that requirement, use a request matcher
+  with an XPath such as `//env:Header` (mapping `env` to the envelope namespace)
+  and `operator: Exists`, or a JavaScript `script` step that inspects
+  `request.body` and throws an error when the header is missing.

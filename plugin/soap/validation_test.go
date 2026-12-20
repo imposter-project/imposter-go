@@ -124,6 +124,31 @@ func TestRequestValidator_UnexpectedElement(t *testing.T) {
 	}
 }
 
+func TestRequestValidator_UnqualifiedFormCaveat(t *testing.T) {
+	v := newTestValidator(t, "testdata/wsdl1-soap11/service.wsdl", "fail")
+	if v == nil {
+		t.Fatal("expected a validator when validation is enabled")
+	}
+
+	// This fixture leaves local elements unqualified. A qualified child is
+	// therefore rejected even though the global request element is qualified.
+	qualified := soap12Envelope(`
+        <pet:getPetByIdRequest xmlns:pet="` + testPetstoreNS + `">
+            <pet:id>3</pet:id>
+        </pet:getPetByIdRequest>`)
+	if messages := v.validate([]byte(qualified)); len(messages) == 0 {
+		t.Fatal("expected a qualified child to fail against an unqualified schema")
+	}
+
+	unqualified := soap12Envelope(`
+        <pet:getPetByIdRequest xmlns:pet="` + testPetstoreNS + `">
+            <id>3</id>
+        </pet:getPetByIdRequest>`)
+	if messages := v.validate([]byte(unqualified)); len(messages) != 0 {
+		t.Errorf("expected an unqualified child to pass, got errors: %v", messages)
+	}
+}
+
 func TestRequestValidator_SkipsUndeclaredElement(t *testing.T) {
 	v := newTestValidator(t, "testdata/validation-qualified/service.wsdl", "fail")
 	if v == nil {
