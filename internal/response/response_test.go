@@ -540,6 +540,16 @@ func TestProcessResponseScriptPrecedence(t *testing.T) {
 			expectedHeader: map[string]string{"X-Shared": "script"},
 		},
 		{
+			name: "configured header applies after a script removes the header",
+			setupState: func(rs *exchange.ResponseState) {
+				rs.SetHeader("X-Shared", "script")
+				rs.RemoveHeader("X-Shared")
+			},
+			response:       config.Response{Headers: map[string]string{"X-Shared": "config"}},
+			expectedStatus: http.StatusOK,
+			expectedHeader: map[string]string{"X-Shared": "config"},
+		},
+		{
 			name:           "script headers are retained when configuration does not set them",
 			setupState:     func(rs *exchange.ResponseState) { rs.SetHeader("X-Script", "script") },
 			response:       config.Response{Headers: map[string]string{"X-Config": "config"}},
