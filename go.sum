@@ -16,8 +16,9 @@ github.com/PaesslerAG/jsonpath v0.1.1 h1:c1/AToHQMVsduPAa4Vh6xp2U0evy4t8SWp8imEs
 github.com/PaesslerAG/jsonpath v0.1.1/go.mod h1:lVboNxFGal/VwW6d9JzIy56bUsYAP6tH/x80vjnCseY=
 github.com/antchfx/xmlquery v1.6.0 h1:F28Fr41pHbo/b6uA8VDir+CIKa+xVHYJ5kS1ICwEJ2M=
 github.com/antchfx/xmlquery v1.6.0/go.mod h1:9BibvaqT+8Aj17FnBbbOVdi0CPidHW0LEsz+V1DXN8c=
-github.com/antchfx/xpath v1.4.0 h1:Tvlfhz9rO8UpGHHiUKC1+dqV5ajacWbQM+89ySFhF6k=
 github.com/antchfx/xpath v1.4.0/go.mod h1:i54GszH55fYfBmoZXapTHN8T8tkcHfRgLyVwwqzXNcs=
+github.com/antchfx/xpath v1.4.1 h1:aoEtnUUaSIaXzHJuZI6XwWpUgA+BI/W7w4FLCdUdCXk=
+github.com/antchfx/xpath v1.4.1/go.mod h1:i54GszH55fYfBmoZXapTHN8T8tkcHfRgLyVwwqzXNcs=
 github.com/aws/aws-lambda-go v1.55.1 h1:We2cCp4BwqqH/JW+bEEo1FhgG71rslvjfi4y7KmlrR0=
 github.com/aws/aws-lambda-go v1.55.1/go.mod h1:V+NzkHNR6vBC8C1PDloqSLE+7jYWFiPvJJFiCiTm8nE=
 github.com/aws/aws-sdk-go v1.55.8 h1:JRmEUbU52aJQZ2AjX4q4Wu7t4uZjOu71uyNmaWlUkJQ=
@@ -28,8 +29,8 @@ github.com/basgys/goxml2json v1.1.1-0.20231018121955-e66ee54ceaad h1:3swAvbzgfaI
 github.com/basgys/goxml2json v1.1.1-0.20231018121955-e66ee54ceaad/go.mod h1:9+nBLYNWkvPcq9ep0owWUsPTLgL9ZXTsZWcCSVGGLJ0=
 github.com/bitly/go-simplejson v0.5.1 h1:xgwPbetQScXt1gh9BmoJ6j9JMr3TElvuIyjR8pgdoow=
 github.com/bitly/go-simplejson v0.5.1/go.mod h1:YOPVLzCfwK14b4Sff3oP1AmGhI9T9Vsg84etUnlyp+Q=
-github.com/brianvoe/gofakeit/v7 v7.18.12 h1:bI5m97b++F6+ALUcvuJV/6sbrM7cbT8mW9xuZdQeJlc=
-github.com/brianvoe/gofakeit/v7 v7.18.12/go.mod h1:QXuPeBw164PJCzCUZVmgpgHJ3Llj49jSLVkKPMtxtxA=
+github.com/brianvoe/gofakeit/v7 v7.19.0 h1:qPlLqqNdWA/Q44M896hdYwKeRYVxoAjjXjO664IFdiY=
+github.com/brianvoe/gofakeit/v7 v7.19.0/go.mod h1:QXuPeBw164PJCzCUZVmgpgHJ3Llj49jSLVkKPMtxtxA=
 github.com/bufbuild/protocompile v0.14.1 h1:iA73zAf/fyljNjQKwYzUHD6AD4R8KMasmwa/FBatYVw=
 github.com/bufbuild/protocompile v0.14.1/go.mod h1:ppVdAIhbr2H8asPk6k4pY7t9zB1OU5DoEw9xY/FUi1c=
 github.com/buger/jsonparser v1.6.1 h1:I0phFv0PlbLHnM7TZAVjZ2MJ2/eWRTDyuO7GLR98IEs=
