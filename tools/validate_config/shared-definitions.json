@@ -164,7 +164,7 @@
         },
         "validation": {
             "type": "object",
-            "description": "OpenAPI request/response validation configuration",
+            "description": "Request/response validation configuration. Used by the OpenAPI plugin (requests and responses) and the SOAP plugin (requests only).",
             "properties": {
                 "request": {
                     "oneOf": [
@@ -174,7 +174,7 @@
                             "enum": ["fail", "log", "ignore", "true", "false"] 
                         }
                     ],
-                    "description": "Enable/disable request validation against OpenAPI spec"
+                    "description": "Enable/disable request validation (OpenAPI: against the spec; SOAP: against the WSDL schema)"
                 },
                 "response": {
                     "oneOf": [
@@ -184,7 +184,7 @@
                             "enum": ["fail", "log", "ignore", "true", "false"] 
                         }
                     ],
-                    "description": "Enable/disable response validation against OpenAPI spec"
+                    "description": "Enable/disable response validation against the OpenAPI spec (not supported by the SOAP plugin)"
                 },
                 "levels": {
                     "type": "object",

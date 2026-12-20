@@ -15,7 +15,8 @@
     <types>
         <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                    xmlns="urn:com:example:petstore"
-                   targetNamespace="urn:com:example:petstore">
+                   targetNamespace="urn:com:example:petstore"
+                   elementFormDefault="qualified">
             
             <!-- Import external schema -->
             <xs:import namespace="urn:com:example:petstore"
