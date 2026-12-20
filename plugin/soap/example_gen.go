@@ -15,6 +15,15 @@ import (
 	"github.com/outofcoffee/go-xml-example-generator/examplegen"
 )
 
+// exampleMessageRole identifies the SOAP message role being generated.
+type exampleMessageRole int
+
+const (
+	exampleMessageRequest exampleMessageRole = iota
+	exampleMessageResponse
+	exampleMessageFault
+)
+
 // generateExampleXML generates example XML for a WSDL message.
 //
 // For document-literal element messages, the existing element lookup path
@@ -30,6 +39,23 @@ func generateExampleXML(
 	targetNamespace string,
 	isResponse bool,
 ) (string, error) {
+	role := exampleMessageRequest
+	if isResponse {
+		role = exampleMessageResponse
+	}
+	return generateExampleXMLForRole(op, message, schemaSystem, targetNamespace, role)
+}
+
+// generateExampleXMLForRole generates example XML for the given message role.
+// Fault details are document-style content even when the operation uses RPC
+// style, so only request and response messages receive an RPC wrapper.
+func generateExampleXMLForRole(
+	op *wsdlparser.Operation,
+	message *wsdlmsg.Message,
+	schemaSystem *xsd.SchemaSystem,
+	targetNamespace string,
+	role exampleMessageRole,
+) (string, error) {
 	// TODO cache example responses
 
 	if message == nil || *message == nil {
@@ -38,11 +64,12 @@ func generateExampleXML(
 
 	// For RPC-style operations the SOAP body contains a wrapper element
 	// named after the operation (with "Response" appended for responses).
-	// Document-style operations use the element or message name directly.
+	// Document-style operations and fault details use the element or message
+	// name directly.
 	var wrapperName string
-	if op != nil && strings.EqualFold(op.Style, wsdlparser.StyleRPC) {
+	if op != nil && strings.EqualFold(op.Style, wsdlparser.StyleRPC) && role != exampleMessageFault {
 		wrapperName = op.Name
-		if isResponse {
+		if role == exampleMessageResponse {
 			wrapperName += "Response"
 		}
 	}

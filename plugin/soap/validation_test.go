@@ -29,6 +29,16 @@ func soap12Envelope(body string) string {
 </env:Envelope>`
 }
 
+// soap11Envelope wraps a body payload in a SOAP 1.1 envelope for tests.
+func soap11Envelope(body string) string {
+	return `<?xml version="1.0" encoding="UTF-8"?>
+<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">
+    <env:Header/>
+    <env:Body>` + body + `
+    </env:Body>
+</env:Envelope>`
+}
+
 // newTestValidator builds a request validator from a testdata WSDL with the
 // given request-validation behaviour ("" disables validation).
 func newTestValidator(t *testing.T, wsdlRelPath string, behaviour string) *requestValidator {
@@ -500,8 +510,13 @@ func newValidationTestHandlerWithWSDL(t *testing.T, behaviour, wsdlRelPath strin
 
 func runSOAPRequest(t *testing.T, handler *PluginHandler, body string) *exchange.ResponseState {
 	t.Helper()
+	return runSOAPRequestWithContentType(t, handler, body, "application/soap+xml")
+}
+
+func runSOAPRequestWithContentType(t *testing.T, handler *PluginHandler, body, contentType string) *exchange.ResponseState {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/pets/", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/soap+xml")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("SOAPAction", "getPetById")
 
 	requestStore := store.NewRequestStore()

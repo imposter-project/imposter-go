@@ -285,7 +285,7 @@ func (h *PluginHandler) HandleRequest(exch *exchange.Exchange, respProc response
 			switch h.config.Validation.GetRequestBehaviour() {
 			case config.ValidationBehaviourFail:
 				logger.Warnf("SOAP request validation failed for operation %s: %s", op.Name, strings.Join(messages, "; "))
-				h.failWithSOAPFault(bodyHolder.GetSOAPVersion(), bodyHolder.EnvNamespace, responseState,
+				h.failWithSOAPFaultForOperation(bodyHolder.GetSOAPVersion(), bodyHolder.EnvNamespace, responseState, op,
 					formatValidationFaultMessage(messages), http.StatusBadRequest)
 				responseState.Handled = true
 				return

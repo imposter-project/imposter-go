@@ -258,9 +258,10 @@ func attributeValue(attrs []xmlquery.Attr, local string) string {
 }
 
 // validate parses the SOAP request body and validates the first element child of
-// the SOAP Body against the WSDL schema. It returns a list of XML-escaped,
-// human-readable validation error messages; an empty slice means the request is
-// valid, or could not be assessed (in which case validation fails open).
+// the SOAP Body against the WSDL schema. It returns a list of human-readable
+// validation error messages; an empty slice means the request is valid, or could
+// not be assessed (in which case validation fails open). The shared SOAP fault
+// builder escapes these messages when constructing the response XML.
 //
 // Only element children that the schema declares as global elements are
 // validated. This covers document/literal operations, whose request element is
@@ -306,8 +307,9 @@ func (v *requestValidator) validate(body []byte) []string {
 }
 
 // formatValidationErrors renders XSD validation failures as concise,
-// XML-escaped messages. Each entry combines the failure description with its
-// location in the request.
+// human-readable messages. Each entry combines the failure description with its
+// location in the request. XML escaping is handled by the shared SOAP fault
+// builder.
 func formatValidationErrors(errs []*xsd.ValidationError) []string {
 	messages := make([]string, 0, len(errs))
 	for _, e := range errs {
@@ -315,7 +317,7 @@ func formatValidationErrors(errs []*xsd.ValidationError) []string {
 		if e.Path != "" {
 			msg = fmt.Sprintf("%s (at %s)", msg, e.Path)
 		}
-		messages = append(messages, escapeXMLText(msg))
+		messages = append(messages, msg)
 	}
 	return messages
 }
