@@ -1,12 +1,15 @@
 package soap
 
 import (
+	"encoding/xml"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/antchfx/xmlquery"
 	"github.com/imposter-project/imposter-go/internal/config"
+	"github.com/imposter-project/imposter-go/internal/response"
+	wsdlmsg "github.com/outofcoffee/go-wsdl-parser/wsdlmsg"
 )
 
 func TestBuildSOAPFaultEscapesMessageOnceAndWrapsDetail(t *testing.T) {
@@ -317,4 +320,50 @@ func TestSOAPHandlerValidationFaultWithoutDeclaredFault(t *testing.T) {
 	if strings.Contains(fault, "<env:Detail>") || strings.Contains(fault, "<detail>") {
 		t.Errorf("operation without a declared fault must not have detail: %s", fault)
 	}
+}
+
+func TestSOAPFaultGenerationFailureFallsBackToGenericFault(t *testing.T) {
+	parser := newTestParser(t, "testdata/validation-qualified/service.wsdl")
+	handler := &PluginHandler{wsdlParser: parser}
+	op := parser.GetOperation("getPetById")
+	if op == nil {
+		t.Fatal("getPetById operation not found")
+	}
+
+	var missingMessage wsdlmsg.Message = &wsdlmsg.ElementMessage{
+		Element: &xml.Name{Space: testPetstoreNS, Local: "missingFault"},
+	}
+	opWithMissingFault := *op
+	opWithMissingFault.Fault = &missingMessage
+
+	assertGenericFault := func(t *testing.T, fault, wantMessage string) {
+		t.Helper()
+		doc := mustParseXML(t, fault)
+		messageNode := xmlquery.FindOne(doc, "//*[local-name()='Text']")
+		if messageNode == nil {
+			t.Fatalf("no SOAP 1.2 fault message found in: %s", fault)
+		}
+		if got := messageNode.InnerText(); got != wantMessage {
+			t.Errorf("fault message = %q, want %q", got, wantMessage)
+		}
+		if strings.Contains(fault, "<env:Detail>") || strings.Contains(fault, "<detail>") {
+			t.Errorf("fault generation failure must not include partial detail: %s", fault)
+		}
+	}
+
+	t.Run("validation failure", func(t *testing.T) {
+		rs := response.NewResponseState()
+		handler.failWithSOAPFaultForOperation(SOAP12, SOAP12RecEnvNamespace, rs, &opWithMissingFault,
+			"bad <request>", http.StatusBadRequest)
+		if rs.StatusCode != http.StatusBadRequest {
+			t.Errorf("status = %d, want %d", rs.StatusCode, http.StatusBadRequest)
+		}
+		assertGenericFault(t, string(rs.Body), "bad <request>")
+	})
+
+	t.Run("generated response", func(t *testing.T) {
+		body := &MessageBodyHolder{EnvNamespace: SOAP12RecEnvNamespace}
+		got := handler.generateSoapFault(body, &config.Response{StatusCode: http.StatusInternalServerError}, &opWithMissingFault)
+		assertGenericFault(t, got.Content, http.StatusText(http.StatusInternalServerError))
+	})
 }

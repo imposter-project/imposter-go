@@ -138,6 +138,7 @@ The repository includes several examples demonstrating different features:
 
 - [Simple REST API](examples/rest/simple) - Basic REST API mocking
 - [SOAP Web Service](examples/soap/simple) - SOAP/WSDL-based service mocking
+- [SOAP request validation](examples/soap/validation-example) - Opt-in WSDL/XSD request validation
 - [OpenAPI HTTP API](examples/openapi/v30) - OpenAPI-based service mocking
 - [Security](examples/rest/security) - Turn away requests without the right credentials
 - [gRPC/Protobuf API](examples/grpc/simple) - gRPC/Protobuf API mocking
